@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">গ্রেড ৩ বেতন</string>
+    <string name="nav_dashboard">ড্যাশবোর্ড</string>
+    <string name="nav_attendance">হাজিরা</string>
+    <string name="nav_summary">সারাংশ</string>
+    <string name="nav_payslip">পে স্লিপ</string>
+    <string name="nav_identity">আইডি কার্ড</string>
+    <string name="nav_history">ইতিহাস</string>
+    <string name="nav_settings">সেটিংস</string>
+
+    <string name="subtitle_offline">সম্পূর্ণ অফলাইন • ব্যক্তিগত হিসাব</string>
+    <string name="dashboard_title">ড্যাশবোর্ড</string>
+    <string name="attendance_title">দৈনিক হাজিরা</string>
+    <string name="summary_title">সারাংশ ও কর্তন</string>
+    <string name="payslip_title">পে স্লিপ</string>
+    <string name="identity_title">আইডেন্টিটি ও আইডি কার্ড</string>
+    <string name="history_title">ইতিহাস</string>
+    <string name="settings_title">সেটিংস</string>
+
+    <string name="phase_placeholder_dashboard">এই ধাপে (ধাপ ১) অ্যাপের মূল কাঠামো, বাংলা থিম ও নেভিগেশন তৈরি করা হয়েছে। পরবর্তী ধাপে বেতন ক্যালকুলেটর ও ডেটাবেস যুক্ত হবে।</string>
+    <string name="phase_placeholder_attendance">ধাপ ৪-এ ক্যালেন্ডার ও দ্রুত হাজিরা এডিটর এখানে যুক্ত হবে।</string>
+    <string name="phase_placeholder_summary">ধাপ ৪-এ সম্পূর্ণ আয়, কর্তন ও নিট বেতনের হিসাব এখানে দেখাবে।</string>
+    <string name="phase_placeholder_payslip">ধাপ ৫-এ A4 সাইজের বাংলা পে স্লিপ PDF প্রিভিউ ও শেয়ার সুবিধা যুক্ত হবে।</string>
+    <string name="phase_placeholder_identity">ধাপ ৬ ও ৭-এ আইডি কার্ড তথ্য, ছবি ও ক্যামেরা OCR যুক্ত হবে।</string>
+    <string name="phase_placeholder_history">ধাপ ৮-এ সব মাসের ইতিহাস ও তুলনামূলক চার্ট যুক্ত হবে।</string>
+    <string name="phase_placeholder_settings">ধাপ ৩ ও ৮-এ বেতনের হার, থিম, অ্যাপ লক ও ব্যাকআপ যুক্ত হবে।</string>
+
+    <string name="card_net_pay_label">সম্ভাব্য নিট বেতন</string>
+    <string name="card_days_worked_label">কাজ করেছেন</string>
+    <string name="card_ot_hours_label">ওভারটাইম</string>
+    <string name="quick_attendance_btn">আজকের হাজিরা</string>
+    <string name="more_menu_title">আরও অপশন</string>
+    <string name="currency_symbol">৳</string>
+</resources>
