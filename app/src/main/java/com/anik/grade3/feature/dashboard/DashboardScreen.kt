@@ -14,39 +14,51 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anik.grade3.R
 import com.anik.grade3.core.date.BengaliDateUtils
+import com.anik.grade3.core.money.BengaliMoneyUtils
+import com.anik.grade3.core.ui.components.MonthSwitcherBar
+import com.anik.grade3.domain.model.AttendanceStatus
+import java.math.BigDecimal
+import java.time.YearMonth
 
 @Composable
 fun DashboardScreen(
-    onOpenAttendance: () -> Unit
+    onOpenAttendance: () -> Unit,
+    onOpenSummary: () -> Unit = {},
+    viewModel: DashboardViewModel = hiltViewModel()
 ) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val summary = state.summary
+    val isMonthNotEnded = state.selectedMonth >= YearMonth.now()
+    val bonusLabel = if (summary != null && summary.absentDays == 0 && isMonthNotEnded) {
+        "হাজিরা বোনাস (সম্ভাব্য)"
+    } else {
+        "হাজিরা বোনাস"
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Surface(
-            color = MaterialTheme.colorScheme.secondaryContainer,
-            shape = MaterialTheme.shapes.medium
-        ) {
-            Text(
-                text = "${BengaliDateUtils.formatMonthYear(2026, 12)}  •  ${stringResource(R.string.subtitle_offline)}",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 10.dp)
-            )
-        }
+        MonthSwitcherBar(
+            yearMonth = state.selectedMonth,
+            onPrevious = viewModel::previousMonth,
+            onNext = viewModel::nextMonth
+        )
 
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -62,10 +74,26 @@ fun DashboardScreen(
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "${stringResource(R.string.currency_symbol)} ০.০০",
-                    style = MaterialTheme.typography.displaySmall,
+                    text = BengaliMoneyUtils.formatTaka(summary?.netPay ?: BigDecimal.ZERO),
+                    style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "মোট আয়: ${BengaliMoneyUtils.formatTaka(summary?.totalEarnings ?: BigDecimal.ZERO)}",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    Text(
+                        text = "কর্তন: ${BengaliMoneyUtils.formatTaka(summary?.totalDeductions ?: BigDecimal.ZERO)}",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
             }
         }
 
@@ -73,14 +101,46 @@ fun DashboardScreen(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            SummaryStatCard(
+            StatCard(
                 title = stringResource(R.string.card_days_worked_label),
-                value = "০ দিন",
+                value = "${BengaliDateUtils.toBengaliDigits((summary?.workedDays ?: 0).toString())} দিন",
                 modifier = Modifier.weight(1f)
             )
-            SummaryStatCard(
+            StatCard(
                 title = stringResource(R.string.card_ot_hours_label),
-                value = "০ ঘণ্টা",
+                value = "${BengaliMoneyUtils.formatHours(summary?.totalOtHours ?: BigDecimal.ZERO)} ঘণ্টা",
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            StatCard(
+                title = bonusLabel,
+                value = BengaliMoneyUtils.formatTaka(summary?.attendanceBonus ?: BigDecimal.ZERO),
+                modifier = Modifier.weight(1f)
+            )
+            StatCard(
+                title = "অনুপস্থিত",
+                value = "${BengaliDateUtils.toBengaliDigits((summary?.absentDays ?: 0).toString())} দিন",
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            StatCard(
+                title = "নাইট ডিউটি",
+                value = "${BengaliDateUtils.toBengaliDigits((summary?.nightDutyCount ?: 0).toString())} রাত",
+                modifier = Modifier.weight(1f)
+            )
+            StatCard(
+                title = "টিফিন",
+                value = "${BengaliDateUtils.toBengaliDigits((summary?.tiffinCount ?: 0).toString())} দিন",
                 modifier = Modifier.weight(1f)
             )
         }
@@ -91,37 +151,28 @@ fun DashboardScreen(
                 .fillMaxWidth()
                 .height(54.dp)
         ) {
+            val todayHint = if (state.todayStatus != AttendanceStatus.UNSELECTED) {
+                " (${state.todayStatus.labelBn})"
+            } else ""
             Text(
-                text = stringResource(R.string.quick_attendance_btn),
+                text = "${stringResource(R.string.quick_attendance_btn)}$todayHint",
                 style = MaterialTheme.typography.titleMedium
             )
         }
 
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant
-            )
+        OutlinedButton(
+            onClick = onOpenSummary,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(50.dp)
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text(
-                    text = "ধাপ ১ সম্পন্ন",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = stringResource(R.string.phase_placeholder_dashboard),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            Text("সম্পূর্ণ সারাংশ ও কর্তন দেখুন")
         }
     }
 }
 
 @Composable
-private fun SummaryStatCard(
+private fun StatCard(
     title: String,
     value: String,
     modifier: Modifier = Modifier
@@ -133,7 +184,7 @@ private fun SummaryStatCard(
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(14.dp)) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.labelMedium,
@@ -142,7 +193,7 @@ private fun SummaryStatCard(
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = value,
-                style = MaterialTheme.typography.headlineSmall,
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
                 color = MaterialTheme.colorScheme.onSurface
             )
         }

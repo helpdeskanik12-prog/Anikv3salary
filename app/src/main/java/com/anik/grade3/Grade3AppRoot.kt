@@ -144,6 +144,11 @@ fun Grade3AppRoot() {
                         navController.navigate(AppRoute.Attendance.route) {
                             launchSingleTop = true
                         }
+                    },
+                    onOpenSummary = {
+                        navController.navigate(AppRoute.Summary.route) {
+                            launchSingleTop = true
+                        }
                     }
                 )
             }
