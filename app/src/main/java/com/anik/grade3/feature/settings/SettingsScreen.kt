@@ -1,14 +1,274 @@
 package com.anik.grade3.feature.settings
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.res.stringResource
-import com.anik.grade3.R
-import com.anik.grade3.core.ui.components.PhasePlaceholderScreen
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.anik.grade3.core.money.BengaliMoneyUtils
+import com.anik.grade3.data.repository.AppThemeMode
 
 @Composable
-fun SettingsScreen() {
-    PhasePlaceholderScreen(
-        title = stringResource(R.string.settings_title),
-        message = stringResource(R.string.phase_placeholder_settings)
+fun SettingsScreen(
+    viewModel: SettingsViewModel = hiltViewModel()
+) {
+    val form by viewModel.form.collectAsStateWithLifecycle()
+    val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+    val previewRates = form.previewRates()
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        // Theme selector
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    text = "থিম নির্বাচন",
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    AppThemeMode.entries.forEach { mode ->
+                        FilterChip(
+                            selected = themeMode == mode,
+                            onClick = { viewModel.setThemeMode(mode) },
+                            label = { Text(mode.labelBn) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Info note about month snapshots
+        Surface(
+            color = MaterialTheme.colorScheme.secondaryContainer,
+            shape = MaterialTheme.shapes.medium
+        ) {
+            Text(
+                text = "এখানে পরিবর্তিত হার শুধু নতুন মাসের জন্য ডিফল্ট হিসেবে সংরক্ষিত হবে। প্রতিটি মাস নিজের হার আলাদাভাবে ধরে রাখে, তাই পুরোনো মাস বা পে স্লিপ বদলাবে না।",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp)
+            )
+        }
+
+        // Live preview card
+        if (previewRates != null) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer
+                )
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = "স্বয়ংক্রিয় হিসাব প্রিভিউ",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    PreviewRow("মোট বেতন (Gross)", BengaliMoneyUtils.formatTaka(previewRates.gross))
+                    PreviewRow("দৈনিক হার", BengaliMoneyUtils.formatTaka(previewRates.dayRate))
+                    PreviewRow("OT হার (ঘণ্টা)", BengaliMoneyUtils.formatTaka(previewRates.otRate))
+                    PreviewRow("অনুপস্থিত কর্তন (দিন)", BengaliMoneyUtils.formatTaka(previewRates.absentDeduction))
+                    PreviewRow("পি.এফ (মাসিক)", BengaliMoneyUtils.formatTaka(previewRates.pf))
+                    PreviewRow("রাজস্ব / আয়কর", BengaliMoneyUtils.formatTaka(previewRates.tax))
+                }
+            }
+        }
+
+        // Editable salary fields
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "১. মাসিক বেতন বিভাজন",
+                    style = MaterialTheme.typography.titleMedium
+                )
+                NumberField("বেসিক বেতন (৳)", form.basic) { v ->
+                    viewModel.updateField { copy(basic = v) }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    NumberField("বাড়ি ভাড়া (%)", form.houseRentPercent, Modifier.weight(1f)) { v ->
+                        viewModel.updateField { copy(houseRentPercent = v) }
+                    }
+                    NumberField("চিকিৎসা ভাতা (৳)", form.medical, Modifier.weight(1f)) { v ->
+                        viewModel.updateField { copy(medical = v) }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    NumberField("যাতায়াত ভাতা (৳)", form.transport, Modifier.weight(1f)) { v ->
+                        viewModel.updateField { copy(transport = v) }
+                    }
+                    NumberField("খাদ্য ভাতা (৳)", form.food, Modifier.weight(1f)) { v ->
+                        viewModel.updateField { copy(food = v) }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    NumberField("কর্মদিবস (দিন)", form.workingDays, Modifier.weight(1f)) { v ->
+                        viewModel.updateField { copy(workingDays = v) }
+                    }
+                    NumberField("হাজিরা বোনাস (৳)", form.attendanceBonus, Modifier.weight(1f)) { v ->
+                        viewModel.updateField { copy(attendanceBonus = v) }
+                    }
+                }
+            }
+        }
+
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "২. OT, বিল ও কর্তন হার",
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    NumberField("দৈনিক ডিউটি ঘণ্টা", form.dailyDutyHours, Modifier.weight(1f)) { v ->
+                        viewModel.updateField { copy(dailyDutyHours = v) }
+                    }
+                    NumberField("OT গুণিতক", form.otMultiplier, Modifier.weight(1f)) { v ->
+                        viewModel.updateField { copy(otMultiplier = v) }
+                    }
+                }
+                NumberField("মাসিক ভিত্তি ঘণ্টা", form.baseHours) { v ->
+                    viewModel.updateField { copy(baseHours = v) }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    NumberField("নাইট বিল (৳)", form.nightBill, Modifier.weight(1f)) { v ->
+                        viewModel.updateField { copy(nightBill = v) }
+                    }
+                    NumberField("টিফিন বিল (৳)", form.tiffinBill, Modifier.weight(1f)) { v ->
+                        viewModel.updateField { copy(tiffinBill = v) }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    NumberField("পি.এফ হার (%)", form.pfPercent, Modifier.weight(1f)) { v ->
+                        viewModel.updateField { copy(pfPercent = v) }
+                    }
+                    NumberField("রাজস্ব হার (%)", form.taxPercent, Modifier.weight(1f)) { v ->
+                        viewModel.updateField { copy(taxPercent = v) }
+                    }
+                }
+            }
+        }
+
+        form.message?.let { msg ->
+            Surface(
+                color = if (form.isError) MaterialTheme.colorScheme.errorContainer
+                else MaterialTheme.colorScheme.primaryContainer,
+                shape = MaterialTheme.shapes.medium
+            ) {
+                Text(
+                    text = msg,
+                    color = if (form.isError) MaterialTheme.colorScheme.onErrorContainer
+                    else MaterialTheme.colorScheme.onPrimaryContainer,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(12.dp)
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            OutlinedButton(
+                onClick = { viewModel.resetDefaults() },
+                modifier = Modifier
+                    .weight(1f)
+                    .height(52.dp)
+            ) {
+                Text("ডিফল্টে রিসেট")
+            }
+            Button(
+                onClick = { viewModel.saveSettings() },
+                modifier = Modifier
+                    .weight(1f)
+                    .height(52.dp)
+            ) {
+                Text("সংরক্ষণ করুন")
+            }
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+    }
+}
+
+@Composable
+private fun PreviewRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onPrimaryContainer
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onPrimaryContainer
+        )
+    }
+}
+
+@Composable
+private fun NumberField(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier.fillMaxWidth(),
+    onValueChange: (String) -> Unit
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = { input ->
+            if (input.isEmpty() || input.matches(Regex("""^\d*\.?\d*$"""))) {
+                onValueChange(input)
+            }
+        },
+        label = { Text(label) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        modifier = modifier
     )
 }

@@ -1,0 +1,163 @@
+package com.anik.grade3.feature.settings
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.anik.grade3.data.repository.AppPreferencesRepository
+import com.anik.grade3.data.repository.AppThemeMode
+import com.anik.grade3.domain.calculator.SalaryCalculator
+import com.anik.grade3.domain.model.DerivedRates
+import com.anik.grade3.domain.model.SalarySettings
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.math.BigDecimal
+import javax.inject.Inject
+
+data class SettingsFormState(
+    val basic: String = "11040",
+    val houseRentPercent: String = "50",
+    val medical: String = "750",
+    val transport: String = "450",
+    val food: String = "1250",
+    val workingDays: String = "26",
+    val attendanceBonus: String = "825",
+    val dailyDutyHours: String = "8",
+    val otMultiplier: String = "2",
+    val baseHours: String = "208",
+    val nightBill: String = "100",
+    val tiffinBill: String = "27",
+    val pfPercent: String = "8",
+    val taxPercent: String = "0",
+    val message: String? = null,
+    val isError: Boolean = false
+) {
+    fun toSalarySettingsOrNull(): SalarySettings? {
+        val basicBd = basic.toPositiveOrZero() ?: return null
+        val housePct = houseRentPercent.toPositiveOrZero() ?: return null
+        val medicalBd = medical.toPositiveOrZero() ?: return null
+        val transportBd = transport.toPositiveOrZero() ?: return null
+        val foodBd = food.toPositiveOrZero() ?: return null
+        val workDays = workingDays.trim().toIntOrNull()?.takeIf { it in 1..31 } ?: return null
+        val bonusBd = attendanceBonus.toPositiveOrZero() ?: return null
+        val dutyHrs = dailyDutyHours.toPositiveOrZero() ?: return null
+        val otMult = otMultiplier.toPositiveOrZero() ?: return null
+        val baseHrs = baseHours.toPositiveOrZero()?.takeIf { it > BigDecimal.ZERO } ?: return null
+        val nightBd = nightBill.toPositiveOrZero() ?: return null
+        val tiffinBd = tiffinBill.toPositiveOrZero() ?: return null
+        val pfPct = pfPercent.toPositiveOrZero() ?: return null
+        val taxPct = taxPercent.toPositiveOrZero() ?: return null
+
+        return SalarySettings(
+            basic = basicBd,
+            houseRentPercent = housePct,
+            medical = medicalBd,
+            transport = transportBd,
+            food = foodBd,
+            workingDays = workDays,
+            attendanceBonus = bonusBd,
+            dailyDutyHours = dutyHrs,
+            otMultiplier = otMult,
+            baseHours = baseHrs,
+            nightBill = nightBd,
+            tiffinBill = tiffinBd,
+            pfPercent = pfPct,
+            taxPercent = taxPct
+        )
+    }
+
+    fun previewRates(): DerivedRates? =
+        toSalarySettingsOrNull()?.let { SalaryCalculator.computeRates(it) }
+
+    private fun String.toPositiveOrZero(): BigDecimal? =
+        trim().toBigDecimalOrNull()?.takeIf { it >= BigDecimal.ZERO }
+
+    companion object {
+        fun from(settings: SalarySettings): SettingsFormState = SettingsFormState(
+            basic = settings.basic.stripTrailingZeros().toPlainString(),
+            houseRentPercent = settings.houseRentPercent.stripTrailingZeros().toPlainString(),
+            medical = settings.medical.stripTrailingZeros().toPlainString(),
+            transport = settings.transport.stripTrailingZeros().toPlainString(),
+            food = settings.food.stripTrailingZeros().toPlainString(),
+            workingDays = settings.workingDays.toString(),
+            attendanceBonus = settings.attendanceBonus.stripTrailingZeros().toPlainString(),
+            dailyDutyHours = settings.dailyDutyHours.stripTrailingZeros().toPlainString(),
+            otMultiplier = settings.otMultiplier.stripTrailingZeros().toPlainString(),
+            baseHours = settings.baseHours.stripTrailingZeros().toPlainString(),
+            nightBill = settings.nightBill.stripTrailingZeros().toPlainString(),
+            tiffinBill = settings.tiffinBill.stripTrailingZeros().toPlainString(),
+            pfPercent = settings.pfPercent.stripTrailingZeros().toPlainString(),
+            taxPercent = settings.taxPercent.stripTrailingZeros().toPlainString()
+        )
+    }
+}
+
+@HiltViewModel
+class SettingsViewModel @Inject constructor(
+    private val preferences: AppPreferencesRepository
+) : ViewModel() {
+
+    val themeMode: StateFlow<AppThemeMode> = preferences.themeModeFlow
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = AppThemeMode.SYSTEM
+        )
+
+    private val _form = MutableStateFlow(SettingsFormState())
+    val form: StateFlow<SettingsFormState> = _form.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            preferences.defaultSettingsFlow.collect { saved ->
+                _form.value = SettingsFormState.from(saved)
+            }
+        }
+    }
+
+    fun setThemeMode(mode: AppThemeMode) {
+        viewModelScope.launch { preferences.setThemeMode(mode) }
+    }
+
+    fun updateField(transform: SettingsFormState.() -> SettingsFormState) {
+        _form.update { it.transform().copy(message = null, isError = false) }
+    }
+
+    fun saveSettings() {
+        val parsed = _form.value.toSalarySettingsOrNull()
+        if (parsed == null) {
+            _form.update {
+                it.copy(
+                    message = "সঠিক সংখ্যা দিন (কর্মদিবস ১–৩১, ভিত্তি ঘণ্টা ০-এর বেশি হতে হবে)",
+                    isError = true
+                )
+            }
+            return
+        }
+        viewModelScope.launch {
+            preferences.saveDefaultSettings(parsed)
+            _form.update {
+                it.copy(
+                    message = "সেটিংস সংরক্ষণ হয়েছে। শুধু নতুন মাসে এই হার প্রযোজ্য হবে—পুরোনো মাসের হিসাব বদলাবে না।",
+                    isError = false
+                )
+            }
+        }
+    }
+
+    fun resetDefaults() {
+        viewModelScope.launch {
+            preferences.resetDefaultSettings()
+            _form.update {
+                SettingsFormState.from(SalarySettings()).copy(
+                    message = "এক্সেলের ডিফল্ট হারে রিসেট করা হয়েছে।",
+                    isError = false
+                )
+            }
+        }
+    }
+}
