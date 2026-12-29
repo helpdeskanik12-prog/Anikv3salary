@@ -99,17 +99,24 @@ fun GradeOnboardingSheet(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                wageTable.grades.forEach { row ->
-                    FilterChip(
-                        selected = selectedGradeNum == row.grade,
-                        onClick = { selectedGradeNum = row.grade },
-                        label = { Text(row.labelBn) },
-                        modifier = Modifier.weight(1f)
-                    )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                wageTable.grades.chunked(2).forEach { pair ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        pair.forEach { row ->
+                            FilterChip(
+                                selected = selectedGradeNum == row.grade,
+                                onClick = { selectedGradeNum = row.grade },
+                                label = { Text(row.labelBn, maxLines = 1) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        if (pair.size == 1) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
                 }
             }
 
@@ -123,12 +130,27 @@ fun GradeOnboardingSheet(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     InfoLine("মূল বেতন (ন্যূনতম)", BengaliMoneyUtils.formatTaka(selectedRow.basic))
-                    InfoLine("বাড়ি ভাড়া (৫০%)", BengaliMoneyUtils.formatTaka(selectedRow.houseRent))
+                    InfoLine("বাড়ি ভাড়া (${selectedRow.houseRentPercent.stripTrailingZeros().toPlainString()}%)", BengaliMoneyUtils.formatTaka(selectedRow.houseRent))
                     InfoLine("চিকিৎসা ভাতা", BengaliMoneyUtils.formatTaka(selectedRow.medical))
                     InfoLine("যাতায়াত ভাতা", BengaliMoneyUtils.formatTaka(selectedRow.transport))
                     InfoLine("খাদ্য ভাতা", BengaliMoneyUtils.formatTaka(selectedRow.food))
                     InfoLine("মোট বেতন (Gross)", BengaliMoneyUtils.formatTaka(selectedRow.gross), bold = true)
                     InfoLine("OT হার (বেসিক÷২০৮×২)", BengaliMoneyUtils.formatTaka(selectedRow.otRatePerHour))
+                }
+            }
+
+            if (currentBasic > selectedRow.basic && customBasic == null) {
+                Surface(
+                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "আপনার বর্তমান বেসিক (${BengaliMoneyUtils.formatTaka(currentBasic)}) এই গ্রেডের ন্যূনতম (${BengaliMoneyUtils.formatTaka(selectedRow.basic)}) থেকে বেশি। এটি নিজে থেকে কমানো হবে না; বদলাতে চাইলে নিচে পে স্লিপের আসল বেসিক লিখুন।",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                        modifier = Modifier.padding(12.dp)
+                    )
                 }
             }
 

@@ -18,7 +18,7 @@ import com.anik.grade3.data.entity.MonthSnapshotEntity
         IdentityProfileEntity::class
     ],
     version = 3,
-    exportSchema = false
+    exportSchema = true
 )
 abstract class Grade3Database : RoomDatabase() {
     abstract fun monthSnapshotDao(): MonthSnapshotDao

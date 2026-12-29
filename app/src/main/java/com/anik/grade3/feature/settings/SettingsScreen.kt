@@ -1,5 +1,7 @@
 package com.anik.grade3.feature.settings
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,9 +28,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -37,6 +41,9 @@ import com.anik.grade3.core.money.BengaliMoneyUtils
 import com.anik.grade3.data.repository.AppThemeMode
 import com.anik.grade3.domain.model.WageTableStatus
 import com.anik.grade3.feature.setup.GradeOnboardingSheet
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.math.BigDecimal
 
 @Composable
@@ -49,7 +56,52 @@ fun SettingsScreen(
     val selectedGrade by viewModel.selectedGrade.collectAsStateWithLifecycle()
     val previewRates = form.previewRates()
 
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
     var showGradeSheet by remember { mutableStateOf(false) }
+    var showWageEditor by remember { mutableStateOf(false) }
+
+    val exportBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                runCatching {
+                    val json = viewModel.exportBackupJson()
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.openOutputStream(uri)?.use { out ->
+                            out.write(json.toByteArray(Charsets.UTF_8))
+                        } ?: error("ফাইল খুলতে পারেনি")
+                    }
+                }.onSuccess {
+                    viewModel.notifyBackupExported(true)
+                }.onFailure { err ->
+                    viewModel.notifyBackupExported(false, err.message)
+                }
+            }
+        }
+    }
+
+    val restoreBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                runCatching {
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            input.bufferedReader(Charsets.UTF_8).readText()
+                        } ?: error("ফাইল পড়তে পারেনি")
+                    }
+                }.onSuccess { rawJson ->
+                    viewModel.restoreBackupJson(rawJson)
+                }.onFailure { err ->
+                    viewModel.notifyBackupExported(false, err.message)
+                }
+            }
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -135,6 +187,12 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("গ্রেড পরিবর্তন / নতুন মজুরি প্রয়োগ করুন")
+                }
+                OutlinedButton(
+                    onClick = { showWageEditor = true },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("মজুরি তালিকা সম্পাদনা করুন (চূড়ান্ত গেজেট)")
                 }
             }
         }
@@ -309,6 +367,37 @@ fun SettingsScreen(
                 Text("সংরক্ষণ করুন")
             }
         }
+        // Offline Backup & Restore card (SAF, zero extra permissions)
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("অফলাইন ব্যাকআপ ও রিস্টোর", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    text = "সব মাসের বেতন, হাজিরা, মজুরি তালিকা ও প্রোফাইলের তথ্য আপনার ফোনেই একটি JSON ফাইলে সংরক্ষণ বা ফিরিয়ে আনুন।",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = { exportBackupLauncher.launch("anik_salary_backup.json") },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("ব্যাকআপ নিন")
+                    }
+                    Button(
+                        onClick = { restoreBackupLauncher.launch(arrayOf("application/json", "text/plain")) },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("রিস্টোর করুন")
+                    }
+                }
+            }
+        }
         Spacer(modifier = Modifier.height(12.dp))
     }
 
@@ -321,6 +410,17 @@ fun SettingsScreen(
             onConfirm = { row, customBasic ->
                 viewModel.applyGradeSelection(row, customBasic)
                 showGradeSheet = false
+            }
+        )
+    }
+
+    if (showWageEditor) {
+        WageTableEditorDialog(
+            current = wageTable,
+            onDismiss = { showWageEditor = false },
+            onSave = { updated ->
+                viewModel.saveFullWageTable(updated)
+                showWageEditor = false
             }
         )
     }

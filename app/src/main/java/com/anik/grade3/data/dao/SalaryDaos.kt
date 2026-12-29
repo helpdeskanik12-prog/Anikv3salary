@@ -12,6 +12,9 @@ interface MonthSnapshotDao {
     @Query("SELECT * FROM month_snapshots ORDER BY year DESC, month DESC")
     fun observeAllSnapshots(): Flow<List<MonthSnapshotEntity>>
 
+    @Query("SELECT * FROM month_snapshots ORDER BY year DESC, month DESC")
+    suspend fun getAllSnapshots(): List<MonthSnapshotEntity>
+
     @Query("SELECT * FROM month_snapshots WHERE yearMonth = :yearMonth LIMIT 1")
     fun observeSnapshot(yearMonth: String): Flow<MonthSnapshotEntity?>
 
@@ -20,6 +23,9 @@ interface MonthSnapshotDao {
 
     @Upsert
     suspend fun upsertSnapshot(snapshot: MonthSnapshotEntity)
+
+    @Upsert
+    suspend fun upsertSnapshots(snapshots: List<MonthSnapshotEntity>)
 
     @Query("DELETE FROM month_snapshots WHERE yearMonth = :yearMonth")
     suspend fun deleteSnapshot(yearMonth: String)
@@ -32,6 +38,9 @@ interface DailyAttendanceDao {
 
     @Query("SELECT * FROM daily_attendance ORDER BY yearMonth DESC, dayOfMonth ASC")
     fun observeAllEntries(): Flow<List<DailyAttendanceEntity>>
+
+    @Query("SELECT * FROM daily_attendance ORDER BY yearMonth DESC, dayOfMonth ASC")
+    suspend fun getAllEntries(): List<DailyAttendanceEntity>
 
     @Query("SELECT * FROM daily_attendance WHERE yearMonth = :yearMonth ORDER BY dayOfMonth ASC")
     suspend fun getEntries(yearMonth: String): List<DailyAttendanceEntity>

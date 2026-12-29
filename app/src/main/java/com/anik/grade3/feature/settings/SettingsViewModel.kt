@@ -11,11 +11,13 @@ import com.anik.grade3.domain.model.GradeWageRow
 import com.anik.grade3.domain.model.SalarySettings
 import com.anik.grade3.domain.model.WageTableStatus
 import com.anik.grade3.domain.model.WageTableVersion
+import com.anik.grade3.data.repository.LocalBackupRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -106,7 +108,8 @@ data class SettingsFormState(
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val preferences: AppPreferencesRepository,
-    private val identityRepository: IdentityRepository
+    private val identityRepository: IdentityRepository,
+    private val backupRepository: LocalBackupRepository
 ) : ViewModel() {
 
     val themeMode: StateFlow<AppThemeMode> = preferences.themeModeFlow
@@ -135,9 +138,8 @@ class SettingsViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            preferences.defaultSettingsFlow.collect { saved ->
-                _form.value = SettingsFormState.from(saved)
-            }
+            val initial = preferences.defaultSettingsFlow.first()
+            _form.value = SettingsFormState.from(initial)
         }
     }
 
@@ -152,11 +154,8 @@ class SettingsViewModel @Inject constructor(
     fun applyGradeSelection(row: GradeWageRow, customBasic: BigDecimal?) {
         viewModelScope.launch {
             val current = preferences.getDefaultSettings()
-            val updated = row.toSalarySettings(current).let { base ->
-                if (customBasic != null && customBasic > base.basic) base.copy(basic = customBasic)
-                else if (customBasic != null) base.copy(basic = customBasic)
-                else base
-            }
+            val preservedBasic = customBasic ?: if (current.basic > row.basic) current.basic else row.basic
+            val updated = row.toSalarySettings(current).copy(basic = preservedBasic)
             preferences.saveDefaultSettings(updated)
             preferences.setSelectedGrade(row.grade)
             preferences.setOnboardingCompleted(true)
@@ -185,10 +184,55 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun saveFullWageTable(table: WageTableVersion) {
+        viewModelScope.launch {
+            preferences.saveWageTable(table)
+            _form.update {
+                it.copy(
+                    message = "মজুরি তালিকা \"${table.name}\" সংরক্ষিত হয়েছে (${table.status.labelBn})।",
+                    isError = false
+                )
+            }
+        }
+    }
+
     fun resetWageTable() {
         viewModelScope.launch {
             preferences.resetWageTableToDraft2026()
             _form.update { it.copy(message = "খসড়া সুপারিশ ২০২৬ তালিকায় রিসেট করা হয়েছে।", isError = false) }
+        }
+    }
+
+    suspend fun exportBackupJson(): String = backupRepository.exportJson()
+
+    fun notifyBackupExported(success: Boolean, error: String? = null) {
+        _form.update {
+            if (success) {
+                it.copy(message = "অফলাইন ব্যাকআপ ফাইল সংরক্ষিত হয়েছে।", isError = false)
+            } else {
+                it.copy(message = "ব্যাকআপ সংরক্ষণ ব্যর্থ হয়েছে${error?.let { e -> ": $e" } ?: ""}", isError = true)
+            }
+        }
+    }
+
+    fun restoreBackupJson(rawJson: String) {
+        viewModelScope.launch {
+            backupRepository.restoreJson(rawJson)
+                .onSuccess { result ->
+                    val refreshed = preferences.getDefaultSettings()
+                    _form.value = SettingsFormState.from(refreshed).copy(
+                        message = "ব্যাকআপ সফলভাবে ফিরিয়ে আনা হয়েছে (${result.monthsRestored} মাস, ${result.attendanceRowsRestored} দিনের হাজিরা)।",
+                        isError = false
+                    )
+                }
+                .onFailure { err ->
+                    _form.update {
+                        it.copy(
+                            message = "ব্যাকআপ পড়তে ব্যর্থ হয়েছে: ${err.message ?: "অবৈধ ফাইল"}",
+                            isError = true
+                        )
+                    }
+                }
         }
     }
 

@@ -124,4 +124,9 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
 
     testImplementation(libs.junit)
+    testImplementation("org.xerial:sqlite-jdbc:3.46.1.3")
+}
+
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
 }

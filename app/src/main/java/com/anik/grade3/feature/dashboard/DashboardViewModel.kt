@@ -92,9 +92,8 @@ class DashboardViewModel @Inject constructor(
     fun confirmGrade(row: GradeWageRow, customBasic: BigDecimal?) {
         viewModelScope.launch {
             val current = preferences.getDefaultSettings()
-            val updated = row.toSalarySettings(current).let { base ->
-                if (customBasic != null) base.copy(basic = customBasic) else base
-            }
+            val preservedBasic = customBasic ?: if (current.basic > row.basic) current.basic else row.basic
+            val updated = row.toSalarySettings(current).copy(basic = preservedBasic)
             preferences.saveDefaultSettings(updated)
             preferences.setSelectedGrade(row.grade)
             preferences.setOnboardingCompleted(true)
