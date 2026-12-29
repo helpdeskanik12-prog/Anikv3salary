@@ -176,4 +176,47 @@ class Grade3DatabaseMigrationTest {
             }
         }
     }
+
+    @Test
+    fun migrate3To4_createsPunchRecordsAndPreservesAllTables() {
+        DriverManager.getConnection("jdbc:sqlite::memory:").use { conn ->
+            createV1SchemaAndSeed(conn)
+            val db = jdbcSupportDb(conn)
+            Grade3Database.MIGRATION_1_2.migrate(db)
+            Grade3Database.MIGRATION_2_3.migrate(db)
+            Grade3Database.MIGRATION_3_4.migrate(db)
+
+            conn.createStatement().use { st ->
+                val tables = st.executeQuery(
+                    "SELECT name FROM sqlite_master WHERE type='table' AND name='punch_records'"
+                )
+                assertTrue("punch_records table must exist after 3->4", tables.next())
+
+                st.execute(
+                    """
+                    INSERT INTO `punch_records` (
+                        `yearMonth`,`dayOfMonth`,`punchInEpochMs`,`punchOutEpochMs`,
+                        `shiftTypeName`,`statusName`,`otHours`,`shortMinutes`,
+                        `qualifiesForTiffin`,`qualifiesForNightBill`,
+                        `isManualCorrection`,`correctionNote`,`createdAtEpochMs`
+                    ) VALUES (
+                        '2026-12', 10, 1796871600000, 1796914800000,
+                        'DAY', 'WORKED', '3', 0, 1, 0, 0, '', 1796914800000
+                    )
+                    """.trimIndent()
+                )
+
+                val punch = st.executeQuery("SELECT shiftTypeName, otHours, qualifiesForTiffin FROM punch_records WHERE yearMonth='2026-12'")
+                assertTrue(punch.next())
+                assertEquals("DAY", punch.getString("shiftTypeName"))
+                assertEquals("3", punch.getString("otHours"))
+                assertEquals(1, punch.getInt("qualifiesForTiffin"))
+
+                val snap = st.executeQuery("SELECT basic, pfEnabled FROM month_snapshots WHERE yearMonth='2026-11'")
+                assertTrue(snap.next())
+                assertEquals("11040", snap.getString("basic"))
+                assertEquals(1, snap.getInt("pfEnabled"))
+            }
+        }
+    }
 }

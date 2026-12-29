@@ -45,6 +45,7 @@ import com.anik.grade3.core.date.BengaliDateUtils
 import com.anik.grade3.core.money.BengaliMoneyUtils
 import com.anik.grade3.core.ui.components.MonthSwitcherBar
 import com.anik.grade3.domain.model.AttendanceStatus
+import com.anik.grade3.feature.punch.PunchCard
 import com.anik.grade3.feature.setup.GradeOnboardingSheet
 import java.math.BigDecimal
 import java.time.YearMonth
@@ -114,6 +115,9 @@ fun DashboardScreen(
                 }
             }
         }
+
+        // Fingerprint Punch card (personal record)
+        PunchCard()
 
         Card(
             modifier = Modifier.fillMaxWidth(),

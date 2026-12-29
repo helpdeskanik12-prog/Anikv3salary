@@ -7,23 +7,27 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.anik.grade3.data.dao.DailyAttendanceDao
 import com.anik.grade3.data.dao.IdentityProfileDao
 import com.anik.grade3.data.dao.MonthSnapshotDao
+import com.anik.grade3.data.dao.PunchRecordDao
 import com.anik.grade3.data.entity.DailyAttendanceEntity
 import com.anik.grade3.data.entity.IdentityProfileEntity
 import com.anik.grade3.data.entity.MonthSnapshotEntity
+import com.anik.grade3.data.entity.PunchRecordEntity
 
 @Database(
     entities = [
         MonthSnapshotEntity::class,
         DailyAttendanceEntity::class,
-        IdentityProfileEntity::class
+        IdentityProfileEntity::class,
+        PunchRecordEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 abstract class Grade3Database : RoomDatabase() {
     abstract fun monthSnapshotDao(): MonthSnapshotDao
     abstract fun dailyAttendanceDao(): DailyAttendanceDao
     abstract fun identityProfileDao(): IdentityProfileDao
+    abstract fun punchRecordDao(): PunchRecordDao
 
     companion object {
         const val DATABASE_NAME = "grade3_salary.db"
@@ -65,6 +69,40 @@ abstract class Grade3Database : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
                     "ALTER TABLE `month_snapshots` ADD COLUMN `pfEnabled` INTEGER NOT NULL DEFAULT 1"
+                )
+            }
+        }
+
+        /**
+         * Non-destructive migration v3 -> v4 adding local fingerprint punch_records table.
+         */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `punch_records` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `yearMonth` TEXT NOT NULL,
+                        `dayOfMonth` INTEGER NOT NULL,
+                        `punchInEpochMs` INTEGER NOT NULL,
+                        `punchOutEpochMs` INTEGER,
+                        `shiftTypeName` TEXT NOT NULL,
+                        `statusName` TEXT NOT NULL,
+                        `otHours` TEXT NOT NULL,
+                        `shortMinutes` INTEGER NOT NULL,
+                        `qualifiesForTiffin` INTEGER NOT NULL,
+                        `qualifiesForNightBill` INTEGER NOT NULL,
+                        `isManualCorrection` INTEGER NOT NULL,
+                        `correctionNote` TEXT NOT NULL,
+                        `createdAtEpochMs` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_punch_records_yearMonth_dayOfMonth` ON `punch_records` (`yearMonth`, `dayOfMonth`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_punch_records_punchInEpochMs` ON `punch_records` (`punchInEpochMs`)"
                 )
             }
         }

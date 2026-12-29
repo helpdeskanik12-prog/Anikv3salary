@@ -33,7 +33,8 @@ object AppModule {
         )
             .addMigrations(
                 Grade3Database.MIGRATION_1_2,
-                Grade3Database.MIGRATION_2_3
+                Grade3Database.MIGRATION_2_3,
+                Grade3Database.MIGRATION_3_4
             )
             .build()
 
@@ -48,6 +49,10 @@ object AppModule {
     @Provides
     fun provideIdentityProfileDao(db: Grade3Database): com.anik.grade3.data.dao.IdentityProfileDao =
         db.identityProfileDao()
+
+    @Provides
+    fun providePunchRecordDao(db: Grade3Database): com.anik.grade3.data.dao.PunchRecordDao =
+        db.punchRecordDao()
 
     @Provides
     @Singleton
