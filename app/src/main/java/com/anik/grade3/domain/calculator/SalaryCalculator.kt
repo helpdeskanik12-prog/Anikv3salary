@@ -46,7 +46,11 @@ object SalaryCalculator {
         val dayRate = gross.divide(workingDaysBd, MC)
         val otRate = settings.basic.divide(baseHours, MC).multiply(settings.otMultiplier, MC)
         val absentDeduction = settings.basic.divide(THIRTY, MC)
-        val pf = settings.basic.multiply(settings.pfPercent, MC).divide(HUNDRED, MC)
+        val pf = if (settings.pfEnabled) {
+            settings.basic.multiply(settings.pfPercent, MC).divide(HUNDRED, MC)
+        } else {
+            BigDecimal.ZERO
+        }
         val tax = settings.basic.multiply(settings.taxPercent, MC).divide(HUNDRED, MC)
 
         return DerivedRates(

@@ -2,13 +2,20 @@ package com.anik.grade3.data.repository
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.anik.grade3.domain.model.GradeWageRow
 import com.anik.grade3.domain.model.SalarySettings
+import com.anik.grade3.domain.model.WageTableStatus
+import com.anik.grade3.domain.model.WageTableVersion
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import java.math.BigDecimal
 import java.time.YearMonth
 import javax.inject.Inject
@@ -20,6 +27,27 @@ enum class AppThemeMode(val labelBn: String) {
     DARK("ডার্ক")
 }
 
+@Serializable
+private data class SerializedGradeRow(
+    val grade: Int,
+    val labelBn: String,
+    val basic: String,
+    val houseRentPercent: String,
+    val medical: String,
+    val transport: String,
+    val food: String
+)
+
+@Serializable
+private data class SerializedWageTable(
+    val id: String,
+    val name: String,
+    val effectiveDate: String,
+    val status: String,
+    val sourceNote: String,
+    val grades: List<SerializedGradeRow>
+)
+
 @Singleton
 class AppPreferencesRepository @Inject constructor(
     private val dataStore: DataStore<Preferences>
@@ -28,6 +56,9 @@ class AppPreferencesRepository @Inject constructor(
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val SELECTED_YEAR = intPreferencesKey("selected_year")
         val SELECTED_MONTH = intPreferencesKey("selected_month")
+        val SELECTED_GRADE = intPreferencesKey("selected_grade")
+        val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
+        val WAGE_TABLE_JSON = stringPreferencesKey("active_wage_table_json")
 
         val DEFAULT_BASIC = stringPreferencesKey("default_basic")
         val DEFAULT_HOUSE_RENT_PCT = stringPreferencesKey("default_house_rent_pct")
@@ -42,6 +73,7 @@ class AppPreferencesRepository @Inject constructor(
         val DEFAULT_NIGHT_BILL = stringPreferencesKey("default_night_bill")
         val DEFAULT_TIFFIN_BILL = stringPreferencesKey("default_tiffin_bill")
         val DEFAULT_PF_PERCENT = stringPreferencesKey("default_pf_percent")
+        val DEFAULT_PF_ENABLED = booleanPreferencesKey("default_pf_enabled")
         val DEFAULT_TAX_PERCENT = stringPreferencesKey("default_tax_percent")
     }
 
@@ -55,6 +87,44 @@ class AppPreferencesRepository @Inject constructor(
         val year = prefs[Keys.SELECTED_YEAR] ?: now.year
         val month = (prefs[Keys.SELECTED_MONTH] ?: now.monthValue).coerceIn(1, 12)
         YearMonth.of(year.coerceIn(2000, 2100), month)
+    }
+
+    val selectedGradeFlow: Flow<Int> = dataStore.data.map { prefs ->
+        (prefs[Keys.SELECTED_GRADE] ?: 3).coerceIn(1, 4)
+    }
+
+    val onboardingCompletedFlow: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[Keys.ONBOARDING_DONE] ?: false
+    }
+
+    val activeWageTableFlow: Flow<WageTableVersion> = dataStore.data.map { prefs ->
+        val json = prefs[Keys.WAGE_TABLE_JSON]
+        if (json.isNullOrBlank()) {
+            WageTableVersion.draft2026()
+        } else {
+            runCatching {
+                val dto = Json.decodeFromString<SerializedWageTable>(json)
+                WageTableVersion(
+                    id = dto.id,
+                    name = dto.name,
+                    effectiveDate = dto.effectiveDate,
+                    status = runCatching { WageTableStatus.valueOf(dto.status) }
+                        .getOrDefault(WageTableStatus.DRAFT),
+                    sourceNote = dto.sourceNote,
+                    grades = dto.grades.map { g ->
+                        GradeWageRow(
+                            grade = g.grade,
+                            labelBn = g.labelBn,
+                            basic = g.basic.toBdOr(BigDecimal.ZERO),
+                            houseRentPercent = g.houseRentPercent.toBdOr(BigDecimal("50")),
+                            medical = g.medical.toBdOr(BigDecimal("1000")),
+                            transport = g.transport.toBdOr(BigDecimal("730")),
+                            food = g.food.toBdOr(BigDecimal("1500"))
+                        )
+                    }
+                )
+            }.getOrDefault(WageTableVersion.draft2026())
+        }
     }
 
     val defaultSettingsFlow: Flow<SalarySettings> = dataStore.data.map { prefs ->
@@ -73,6 +143,7 @@ class AppPreferencesRepository @Inject constructor(
             nightBill = prefs[Keys.DEFAULT_NIGHT_BILL].toBdOr(defaults.nightBill),
             tiffinBill = prefs[Keys.DEFAULT_TIFFIN_BILL].toBdOr(defaults.tiffinBill),
             pfPercent = prefs[Keys.DEFAULT_PF_PERCENT].toBdOr(defaults.pfPercent),
+            pfEnabled = prefs[Keys.DEFAULT_PF_ENABLED] ?: defaults.pfEnabled,
             taxPercent = prefs[Keys.DEFAULT_TAX_PERCENT].toBdOr(defaults.taxPercent)
         )
     }
@@ -90,6 +161,40 @@ class AppPreferencesRepository @Inject constructor(
         }
     }
 
+    suspend fun setSelectedGrade(grade: Int) {
+        dataStore.edit { it[Keys.SELECTED_GRADE] = grade.coerceIn(1, 4) }
+    }
+
+    suspend fun setOnboardingCompleted(done: Boolean) {
+        dataStore.edit { it[Keys.ONBOARDING_DONE] = done }
+    }
+
+    suspend fun saveWageTable(table: WageTableVersion) {
+        val dto = SerializedWageTable(
+            id = table.id,
+            name = table.name,
+            effectiveDate = table.effectiveDate,
+            status = table.status.name,
+            sourceNote = table.sourceNote,
+            grades = table.grades.map { g ->
+                SerializedGradeRow(
+                    grade = g.grade,
+                    labelBn = g.labelBn,
+                    basic = g.basic.toPlainString(),
+                    houseRentPercent = g.houseRentPercent.toPlainString(),
+                    medical = g.medical.toPlainString(),
+                    transport = g.transport.toPlainString(),
+                    food = g.food.toPlainString()
+                )
+            }
+        )
+        dataStore.edit { it[Keys.WAGE_TABLE_JSON] = Json.encodeToString(dto) }
+    }
+
+    suspend fun resetWageTableToDraft2026() {
+        saveWageTable(WageTableVersion.draft2026())
+    }
+
     suspend fun saveDefaultSettings(settings: SalarySettings) {
         dataStore.edit { prefs ->
             prefs[Keys.DEFAULT_BASIC] = settings.basic.toPlainString()
@@ -105,6 +210,7 @@ class AppPreferencesRepository @Inject constructor(
             prefs[Keys.DEFAULT_NIGHT_BILL] = settings.nightBill.toPlainString()
             prefs[Keys.DEFAULT_TIFFIN_BILL] = settings.tiffinBill.toPlainString()
             prefs[Keys.DEFAULT_PF_PERCENT] = settings.pfPercent.toPlainString()
+            prefs[Keys.DEFAULT_PF_ENABLED] = settings.pfEnabled
             prefs[Keys.DEFAULT_TAX_PERCENT] = settings.taxPercent.toPlainString()
         }
     }

@@ -34,6 +34,7 @@ data class MonthSnapshotEntity(
     val nightBill: String,
     val tiffinBill: String,
     val pfPercent: String,
+    val pfEnabled: Boolean = true,
     val taxPercent: String,
     val arrears: String = "0",
     val shortHoursDeduction: String = "0",
@@ -57,6 +58,7 @@ data class MonthSnapshotEntity(
         nightBill = nightBill.toBigDecimalOrZero(),
         tiffinBill = tiffinBill.toBigDecimalOrZero(),
         pfPercent = pfPercent.toBigDecimalOrZero(),
+        pfEnabled = pfEnabled,
         taxPercent = taxPercent.toBigDecimalOrZero()
     )
 
@@ -94,6 +96,7 @@ data class MonthSnapshotEntity(
             nightBill = settings.nightBill.toPlainString(),
             tiffinBill = settings.tiffinBill.toPlainString(),
             pfPercent = settings.pfPercent.toPlainString(),
+            pfEnabled = settings.pfEnabled,
             taxPercent = settings.taxPercent.toPlainString(),
             arrears = adjustments.arrears.toPlainString(),
             shortHoursDeduction = adjustments.shortHoursDeduction.toPlainString(),

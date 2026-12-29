@@ -4,9 +4,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.anik.grade3.data.repository.AppPreferencesRepository
 import com.anik.grade3.data.repository.AppThemeMode
+import com.anik.grade3.data.repository.IdentityRepository
 import com.anik.grade3.domain.calculator.SalaryCalculator
 import com.anik.grade3.domain.model.DerivedRates
+import com.anik.grade3.domain.model.GradeWageRow
 import com.anik.grade3.domain.model.SalarySettings
+import com.anik.grade3.domain.model.WageTableStatus
+import com.anik.grade3.domain.model.WageTableVersion
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -32,6 +36,7 @@ data class SettingsFormState(
     val nightBill: String = "100",
     val tiffinBill: String = "27",
     val pfPercent: String = "8",
+    val pfEnabled: Boolean = true,
     val taxPercent: String = "0",
     val message: String? = null,
     val isError: Boolean = false
@@ -66,6 +71,7 @@ data class SettingsFormState(
             nightBill = nightBd,
             tiffinBill = tiffinBd,
             pfPercent = pfPct,
+            pfEnabled = pfEnabled,
             taxPercent = taxPct
         )
     }
@@ -91,6 +97,7 @@ data class SettingsFormState(
             nightBill = settings.nightBill.stripTrailingZeros().toPlainString(),
             tiffinBill = settings.tiffinBill.stripTrailingZeros().toPlainString(),
             pfPercent = settings.pfPercent.stripTrailingZeros().toPlainString(),
+            pfEnabled = settings.pfEnabled,
             taxPercent = settings.taxPercent.stripTrailingZeros().toPlainString()
         )
     }
@@ -98,7 +105,8 @@ data class SettingsFormState(
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
-    private val preferences: AppPreferencesRepository
+    private val preferences: AppPreferencesRepository,
+    private val identityRepository: IdentityRepository
 ) : ViewModel() {
 
     val themeMode: StateFlow<AppThemeMode> = preferences.themeModeFlow
@@ -106,6 +114,20 @@ class SettingsViewModel @Inject constructor(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = AppThemeMode.SYSTEM
+        )
+
+    val activeWageTable: StateFlow<WageTableVersion> = preferences.activeWageTableFlow
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = WageTableVersion.draft2026()
+        )
+
+    val selectedGrade: StateFlow<Int> = preferences.selectedGradeFlow
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = 3
         )
 
     private val _form = MutableStateFlow(SettingsFormState())
@@ -127,6 +149,49 @@ class SettingsViewModel @Inject constructor(
         _form.update { it.transform().copy(message = null, isError = false) }
     }
 
+    fun applyGradeSelection(row: GradeWageRow, customBasic: BigDecimal?) {
+        viewModelScope.launch {
+            val current = preferences.getDefaultSettings()
+            val updated = row.toSalarySettings(current).let { base ->
+                if (customBasic != null && customBasic > base.basic) base.copy(basic = customBasic)
+                else if (customBasic != null) base.copy(basic = customBasic)
+                else base
+            }
+            preferences.saveDefaultSettings(updated)
+            preferences.setSelectedGrade(row.grade)
+            preferences.setOnboardingCompleted(true)
+            val profile = identityRepository.getProfile()
+            identityRepository.saveProfile(profile.copy(grade = row.labelBn))
+            _form.update {
+                SettingsFormState.from(updated).copy(
+                    message = "${row.labelBn} সেট করা হয়েছে। পুরোনো মাসের হিসাব বদলাবে না।",
+                    isError = false
+                )
+            }
+        }
+    }
+
+    fun updateWageTableMeta(name: String, effectiveDate: String, status: WageTableStatus) {
+        val current = activeWageTable.value
+        viewModelScope.launch {
+            preferences.saveWageTable(
+                current.copy(
+                    name = name.ifBlank { current.name },
+                    effectiveDate = effectiveDate.ifBlank { current.effectiveDate },
+                    status = status
+                )
+            )
+            _form.update { it.copy(message = "মজুরি তালিকার তথ্য আপডেট হয়েছে।", isError = false) }
+        }
+    }
+
+    fun resetWageTable() {
+        viewModelScope.launch {
+            preferences.resetWageTableToDraft2026()
+            _form.update { it.copy(message = "খসড়া সুপারিশ ২০২৬ তালিকায় রিসেট করা হয়েছে।", isError = false) }
+        }
+    }
+
     fun saveSettings() {
         val parsed = _form.value.toSalarySettingsOrNull()
         if (parsed == null) {
@@ -142,7 +207,7 @@ class SettingsViewModel @Inject constructor(
             preferences.saveDefaultSettings(parsed)
             _form.update {
                 it.copy(
-                    message = "সেটিংস সংরক্ষণ হয়েছে। শুধু নতুন মাসে এই হার প্রযোজ্য হবে—পুরোনো মাসের হিসাব বদলাবে না।",
+                    message = "সেটিংস সংরক্ষণ হয়েছে। শুধু নতুন মাসে এই হার প্রযোজ্য হবে—পুরোনো মাসের হিসাব বদলাবে না।",
                     isError = false
                 )
             }
@@ -154,7 +219,7 @@ class SettingsViewModel @Inject constructor(
             preferences.resetDefaultSettings()
             _form.update {
                 SettingsFormState.from(SalarySettings()).copy(
-                    message = "এক্সেলের ডিফল্ট হারে রিসেট করা হয়েছে।",
+                    message = "এক্সেলের ডিফল্ট হারে রিসেট করা হয়েছে।",
                     isError = false
                 )
             }

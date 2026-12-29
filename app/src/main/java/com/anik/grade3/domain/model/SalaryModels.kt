@@ -50,6 +50,7 @@ data class SalarySettings(
     val nightBill: BigDecimal = BigDecimal("100"),
     val tiffinBill: BigDecimal = BigDecimal("27"),
     val pfPercent: BigDecimal = BigDecimal("8"),
+    val pfEnabled: Boolean = true,
     val taxPercent: BigDecimal = BigDecimal("0")
 )
 

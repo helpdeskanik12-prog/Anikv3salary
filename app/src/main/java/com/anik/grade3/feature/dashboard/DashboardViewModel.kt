@@ -3,9 +3,13 @@ package com.anik.grade3.feature.dashboard
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.anik.grade3.data.repository.AppPreferencesRepository
+import com.anik.grade3.data.repository.IdentityRepository
 import com.anik.grade3.data.repository.SalaryRepository
 import com.anik.grade3.domain.model.AttendanceStatus
+import com.anik.grade3.domain.model.GradeWageRow
 import com.anik.grade3.domain.model.MonthlySummary
+import com.anik.grade3.domain.model.SalarySettings
+import com.anik.grade3.domain.model.WageTableVersion
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
@@ -14,6 +18,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.YearMonth
 import javax.inject.Inject
@@ -21,34 +26,48 @@ import javax.inject.Inject
 data class DashboardUiState(
     val selectedMonth: YearMonth = YearMonth.now(),
     val summary: MonthlySummary? = null,
-    val todayStatus: AttendanceStatus = AttendanceStatus.UNSELECTED
+    val todayStatus: AttendanceStatus = AttendanceStatus.UNSELECTED,
+    val selectedGrade: Int = 3,
+    val onboardingCompleted: Boolean = true,
+    val wageTable: WageTableVersion = WageTableVersion.draft2026(),
+    val defaultSettings: SalarySettings = SalarySettings()
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class DashboardViewModel @Inject constructor(
     private val preferences: AppPreferencesRepository,
-    private val repository: SalaryRepository
+    private val repository: SalaryRepository,
+    private val identityRepository: IdentityRepository
 ) : ViewModel() {
 
     val uiState: StateFlow<DashboardUiState> = preferences.selectedYearMonthFlow
         .flatMapLatest { ym ->
-            repository.observeMonthSummary(ym.year, ym.monthValue)
-                .combine(kotlinx.coroutines.flow.flowOf(ym)) { summary, month ->
-                    val today = LocalDate.now()
-                    val todayStatus = if (YearMonth.from(today) == month) {
-                        summary.dailyCalculations
-                            .firstOrNull { it.dayOfMonth == today.dayOfMonth }
-                            ?.status ?: AttendanceStatus.UNSELECTED
-                    } else {
-                        AttendanceStatus.UNSELECTED
-                    }
-                    DashboardUiState(
-                        selectedMonth = month,
-                        summary = summary,
-                        todayStatus = todayStatus
-                    )
+            combine(
+                repository.observeMonthSummary(ym.year, ym.monthValue),
+                preferences.selectedGradeFlow,
+                preferences.onboardingCompletedFlow,
+                preferences.activeWageTableFlow,
+                preferences.defaultSettingsFlow
+            ) { summary, grade, onboardingDone, table, defaults ->
+                val today = LocalDate.now()
+                val todayStatus = if (YearMonth.from(today) == ym) {
+                    summary.dailyCalculations
+                        .firstOrNull { it.dayOfMonth == today.dayOfMonth }
+                        ?.status ?: AttendanceStatus.UNSELECTED
+                } else {
+                    AttendanceStatus.UNSELECTED
                 }
+                DashboardUiState(
+                    selectedMonth = ym,
+                    summary = summary,
+                    todayStatus = todayStatus,
+                    selectedGrade = grade,
+                    onboardingCompleted = onboardingDone,
+                    wageTable = table,
+                    defaultSettings = defaults
+                )
+            }
         }
         .stateIn(
             scope = viewModelScope,
@@ -64,5 +83,23 @@ class DashboardViewModel @Inject constructor(
     fun nextMonth() {
         val current = uiState.value.selectedMonth.plusMonths(1)
         viewModelScope.launch { preferences.setSelectedYearMonth(current.year, current.monthValue) }
+    }
+
+    fun dismissOnboarding() {
+        viewModelScope.launch { preferences.setOnboardingCompleted(true) }
+    }
+
+    fun confirmGrade(row: GradeWageRow, customBasic: BigDecimal?) {
+        viewModelScope.launch {
+            val current = preferences.getDefaultSettings()
+            val updated = row.toSalarySettings(current).let { base ->
+                if (customBasic != null) base.copy(basic = customBasic) else base
+            }
+            preferences.saveDefaultSettings(updated)
+            preferences.setSelectedGrade(row.grade)
+            preferences.setOnboardingCompleted(true)
+            val profile = identityRepository.getProfile()
+            identityRepository.saveProfile(profile.copy(grade = row.labelBn))
+        }
     }
 }

@@ -17,7 +17,7 @@ import com.anik.grade3.data.entity.MonthSnapshotEntity
         DailyAttendanceEntity::class,
         IdentityProfileEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class Grade3Database : RoomDatabase() {
@@ -28,10 +28,6 @@ abstract class Grade3Database : RoomDatabase() {
     companion object {
         const val DATABASE_NAME = "grade3_salary.db"
 
-        /**
-         * Non-destructive migration from v1 to v2 adding identity_profile table
-         * while preserving all existing attendance and month snapshot data.
-         */
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
@@ -57,6 +53,18 @@ abstract class Grade3Database : RoomDatabase() {
                         PRIMARY KEY(`id`)
                     )
                     """.trimIndent()
+                )
+            }
+        }
+
+        /**
+         * Non-destructive migration v2 -> v3 adding pfEnabled flag (defaults to 1/true
+         * so historical months retain their original PF deduction).
+         */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE `month_snapshots` ADD COLUMN `pfEnabled` INTEGER NOT NULL DEFAULT 1"
                 )
             }
         }

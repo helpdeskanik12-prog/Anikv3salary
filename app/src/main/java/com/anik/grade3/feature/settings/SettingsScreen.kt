@@ -19,9 +19,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -29,6 +35,9 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anik.grade3.core.money.BengaliMoneyUtils
 import com.anik.grade3.data.repository.AppThemeMode
+import com.anik.grade3.domain.model.WageTableStatus
+import com.anik.grade3.feature.setup.GradeOnboardingSheet
+import java.math.BigDecimal
 
 @Composable
 fun SettingsScreen(
@@ -36,7 +45,11 @@ fun SettingsScreen(
 ) {
     val form by viewModel.form.collectAsStateWithLifecycle()
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+    val wageTable by viewModel.activeWageTable.collectAsStateWithLifecycle()
+    val selectedGrade by viewModel.selectedGrade.collectAsStateWithLifecycle()
     val previewRates = form.previewRates()
+
+    var showGradeSheet by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -48,10 +61,7 @@ fun SettingsScreen(
         // Theme selector
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp)) {
-                Text(
-                    text = "থিম নির্বাচন",
-                    style = MaterialTheme.typography.titleMedium
-                )
+                Text("থিম নির্বাচন", style = MaterialTheme.typography.titleMedium)
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -65,6 +75,66 @@ fun SettingsScreen(
                             modifier = Modifier.weight(1f)
                         )
                     }
+                }
+            }
+        }
+
+        // Grade & Wage table version card
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("গ্রেড ও মজুরি তালিকা", style = MaterialTheme.typography.titleMedium)
+                    Surface(
+                        color = if (wageTable.isDraft) MaterialTheme.colorScheme.tertiaryContainer
+                        else MaterialTheme.colorScheme.primaryContainer,
+                        shape = MaterialTheme.shapes.small
+                    ) {
+                        Text(
+                            text = wageTable.status.labelBn,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (wageTable.isDraft) MaterialTheme.colorScheme.onTertiaryContainer
+                            else MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+                Text(
+                    text = "${wageTable.name} • কার্যকর: ${wageTable.effectiveDate} • নির্বাচিত: গ্রেড ${selectedGrade}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = wageTable.status == WageTableStatus.DRAFT,
+                        onClick = {
+                            viewModel.updateWageTableMeta(wageTable.name, wageTable.effectiveDate, WageTableStatus.DRAFT)
+                        },
+                        label = { Text("খসড়া") }
+                    )
+                    FilterChip(
+                        selected = wageTable.status == WageTableStatus.FINAL,
+                        onClick = {
+                            viewModel.updateWageTableMeta(wageTable.name, wageTable.effectiveDate, WageTableStatus.FINAL)
+                        },
+                        label = { Text("চূড়ান্ত") }
+                    )
+                    Spacer(modifier = Modifier.weight(1f))
+                    TextButton(onClick = { viewModel.resetWageTable() }) {
+                        Text("রিসেট")
+                    }
+                }
+                Button(
+                    onClick = { showGradeSheet = true },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("গ্রেড পরিবর্তন / নতুন মজুরি প্রয়োগ করুন")
                 }
             }
         }
@@ -105,7 +175,10 @@ fun SettingsScreen(
                     PreviewRow("দৈনিক হার", BengaliMoneyUtils.formatTaka(previewRates.dayRate))
                     PreviewRow("OT হার (ঘণ্টা)", BengaliMoneyUtils.formatTaka(previewRates.otRate))
                     PreviewRow("অনুপস্থিত কর্তন (দিন)", BengaliMoneyUtils.formatTaka(previewRates.absentDeduction))
-                    PreviewRow("পি.এফ (মাসিক)", BengaliMoneyUtils.formatTaka(previewRates.pf))
+                    PreviewRow(
+                        if (form.pfEnabled) "পি.এফ (চালু)" else "পি.এফ (বন্ধ)",
+                        BengaliMoneyUtils.formatTaka(previewRates.pf)
+                    )
                     PreviewRow("রাজস্ব / আয়কর", BengaliMoneyUtils.formatTaka(previewRates.tax))
                 }
             }
@@ -117,10 +190,7 @@ fun SettingsScreen(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(
-                    text = "১. মাসিক বেতন বিভাজন",
-                    style = MaterialTheme.typography.titleMedium
-                )
+                Text("১. মাসিক বেতন বিভাজন", style = MaterialTheme.typography.titleMedium)
                 NumberField("বেসিক বেতন (৳)", form.basic) { v ->
                     viewModel.updateField { copy(basic = v) }
                 }
@@ -156,10 +226,7 @@ fun SettingsScreen(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(
-                    text = "২. OT, বিল ও কর্তন হার",
-                    style = MaterialTheme.typography.titleMedium
-                )
+                Text("২. OT, বিল ও কর্তন হার", style = MaterialTheme.typography.titleMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     NumberField("দৈনিক ডিউটি ঘণ্টা", form.dailyDutyHours, Modifier.weight(1f)) { v ->
                         viewModel.updateField { copy(dailyDutyHours = v) }
@@ -178,6 +245,19 @@ fun SettingsScreen(
                     NumberField("টিফিন বিল (৳)", form.tiffinBill, Modifier.weight(1f)) { v ->
                         viewModel.updateField { copy(tiffinBill = v) }
                     }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("পি.এফ (PF) কর্তন চালু", style = MaterialTheme.typography.titleMedium)
+                    Switch(
+                        checked = form.pfEnabled,
+                        onCheckedChange = { enabled ->
+                            viewModel.updateField { copy(pfEnabled = enabled) }
+                        }
+                    )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     NumberField("পি.এফ হার (%)", form.pfPercent, Modifier.weight(1f)) { v ->
@@ -230,6 +310,19 @@ fun SettingsScreen(
             }
         }
         Spacer(modifier = Modifier.height(12.dp))
+    }
+
+    if (showGradeSheet) {
+        GradeOnboardingSheet(
+            wageTable = wageTable,
+            initialGrade = selectedGrade,
+            currentBasic = form.basic.trim().toBigDecimalOrNull() ?: BigDecimal("11040"),
+            onDismiss = { showGradeSheet = false },
+            onConfirm = { row, customBasic ->
+                viewModel.applyGradeSelection(row, customBasic)
+                showGradeSheet = false
+            }
+        )
     }
 }
 

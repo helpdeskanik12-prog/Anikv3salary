@@ -31,7 +31,10 @@ object AppModule {
             Grade3Database::class.java,
             Grade3Database.DATABASE_NAME
         )
-            .addMigrations(Grade3Database.MIGRATION_1_2)
+            .addMigrations(
+                Grade3Database.MIGRATION_1_2,
+                Grade3Database.MIGRATION_2_3
+            )
             .build()
 
     @Provides
