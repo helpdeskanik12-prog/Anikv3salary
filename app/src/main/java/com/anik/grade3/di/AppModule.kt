@@ -30,7 +30,9 @@ object AppModule {
             context,
             Grade3Database::class.java,
             Grade3Database.DATABASE_NAME
-        ).build()
+        )
+            .addMigrations(Grade3Database.MIGRATION_1_2)
+            .build()
 
     @Provides
     fun provideMonthSnapshotDao(db: Grade3Database): MonthSnapshotDao =
@@ -39,6 +41,10 @@ object AppModule {
     @Provides
     fun provideDailyAttendanceDao(db: Grade3Database): DailyAttendanceDao =
         db.dailyAttendanceDao()
+
+    @Provides
+    fun provideIdentityProfileDao(db: Grade3Database): com.anik.grade3.data.dao.IdentityProfileDao =
+        db.identityProfileDao()
 
     @Provides
     @Singleton

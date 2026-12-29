@@ -4,7 +4,9 @@ import android.content.Context
 import android.graphics.Bitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.anik.grade3.data.entity.IdentityProfileEntity
 import com.anik.grade3.data.repository.AppPreferencesRepository
+import com.anik.grade3.data.repository.IdentityRepository
 import com.anik.grade3.data.repository.SalaryRepository
 import com.anik.grade3.domain.model.MonthlySummary
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -26,6 +28,7 @@ import javax.inject.Inject
 data class PaySlipUiState(
     val selectedMonth: YearMonth = YearMonth.now(),
     val summary: MonthlySummary? = null,
+    val profile: IdentityProfileEntity = IdentityProfileEntity(),
     val pdfFile: File? = null,
     val previewBitmap: Bitmap? = null,
     val isGenerating: Boolean = false,
@@ -38,7 +41,8 @@ data class PaySlipUiState(
 class PaySlipViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val preferences: AppPreferencesRepository,
-    private val repository: SalaryRepository
+    private val repository: SalaryRepository,
+    private val identityRepository: IdentityRepository
 ) : ViewModel() {
 
     private val _pdfFile = MutableStateFlow<File?>(null)
@@ -49,24 +53,22 @@ class PaySlipViewModel @Inject constructor(
 
     val uiState: StateFlow<PaySlipUiState> = preferences.selectedYearMonthFlow
         .flatMapLatest { ym ->
-            repository.observeMonthSummary(ym.year, ym.monthValue).let { summaryFlow ->
-                combine(
-                    summaryFlow,
-                    _pdfFile,
-                    _previewBitmap,
-                    _isGenerating,
-                    combine(_message, _isError) { m, e -> m to e }
-                ) { summary, pdf, bmp, loading, (msg, err) ->
-                    PaySlipUiState(
-                        selectedMonth = ym,
-                        summary = summary,
-                        pdfFile = pdf,
-                        previewBitmap = bmp,
-                        isGenerating = loading,
-                        message = msg,
-                        isError = err
-                    )
-                }
+            combine(
+                repository.observeMonthSummary(ym.year, ym.monthValue),
+                identityRepository.profileFlow,
+                combine(_pdfFile, _previewBitmap) { f, b -> f to b },
+                combine(_isGenerating, _message, _isError) { g, m, e -> Triple(g, m, e) }
+            ) { summary, profile, (pdf, bmp), (loading, msg, err) ->
+                PaySlipUiState(
+                    selectedMonth = ym,
+                    summary = summary,
+                    profile = profile,
+                    pdfFile = pdf,
+                    previewBitmap = bmp,
+                    isGenerating = loading,
+                    message = msg,
+                    isError = err
+                )
             }
         }
         .stateIn(
@@ -87,18 +89,31 @@ class PaySlipViewModel @Inject constructor(
         viewModelScope.launch { preferences.setSelectedYearMonth(next.year, next.monthValue) }
     }
 
-    fun generatePreview(summary: MonthlySummary) {
+    fun generatePreview(summary: MonthlySummary, profile: IdentityProfileEntity) {
         viewModelScope.launch {
             _isGenerating.value = true
             _isError.value = false
             runCatching {
                 withContext(Dispatchers.IO) {
+                    val photo = identityRepository.loadBitmap(profile.photoPath, maxSide = 400)
+                    val header = PaySlipEmployeeHeader(
+                        factoryName = profile.factory,
+                        employeeName = profile.name,
+                        employeeId = profile.employeeId,
+                        designation = profile.designation,
+                        department = profile.department,
+                        section = profile.section,
+                        grade = profile.grade.ifBlank { "গ্রেড ৩" },
+                        joiningDate = profile.joiningDate,
+                        photoBitmap = photo
+                    )
                     val file = PaySlipPdfGenerator.generateToCacheFile(
                         context = context,
                         summary = summary,
-                        employee = PaySlipEmployeeHeader()
+                        employee = header
                     )
                     val bitmap = PaySlipPdfGenerator.renderPreviewBitmap(file, scale = 1.6f)
+                    photo?.recycle()
                     file to bitmap
                 }
             }.onSuccess { (file, bitmap) ->

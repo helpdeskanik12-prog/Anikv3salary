@@ -49,10 +49,10 @@ fun PaySlipScreen(
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    // Automatically regenerate preview when month or summary values change
-    LaunchedEffect(state.summary) {
+    // Automatically regenerate preview when month, summary, or identity profile changes
+    LaunchedEffect(state.summary, state.profile) {
         val summary = state.summary ?: return@LaunchedEffect
-        viewModel.generatePreview(summary)
+        viewModel.generatePreview(summary, state.profile)
     }
 
     val savePdfLauncher = rememberLauncherForActivityResult(
