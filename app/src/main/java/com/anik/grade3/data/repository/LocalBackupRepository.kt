@@ -184,7 +184,7 @@ class LocalBackupRepository @Inject constructor(
 
             payload.identity?.let { dto ->
                 val existing = database.identityProfileDao().getProfile()
-                database.identityProfileDao().upsert(
+                database.identityProfileDao().upsertProfile(
                     IdentityProfileEntity(
                         id = 1,
                         name = dto.name,
