@@ -34,7 +34,8 @@ object AppModule {
             .addMigrations(
                 Grade3Database.MIGRATION_1_2,
                 Grade3Database.MIGRATION_2_3,
-                Grade3Database.MIGRATION_3_4
+                Grade3Database.MIGRATION_3_4,
+                Grade3Database.MIGRATION_4_5
             )
             .build()
 

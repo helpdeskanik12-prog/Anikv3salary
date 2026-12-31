@@ -48,6 +48,7 @@ data class BackupSnapshotDto(
     val weeklyAdvance: String = "0",
     val apanBazar: String = "0",
     val compensatoryLeaveUsed: Int = 0,
+    val companyName: String = "",
     val updatedAtEpochMs: Long = 0L
 )
 
@@ -371,6 +372,7 @@ class LocalBackupRepository @Inject constructor(
         weeklyAdvance = weeklyAdvance,
         apanBazar = apanBazar,
         compensatoryLeaveUsed = compensatoryLeaveUsed,
+        companyName = companyName,
         updatedAtEpochMs = updatedAtEpochMs
     )
 
@@ -399,6 +401,7 @@ class LocalBackupRepository @Inject constructor(
         weeklyAdvance = weeklyAdvance,
         apanBazar = apanBazar,
         compensatoryLeaveUsed = compensatoryLeaveUsed,
+        companyName = companyName,
         updatedAtEpochMs = if (updatedAtEpochMs > 0L) updatedAtEpochMs else System.currentTimeMillis()
     )
 

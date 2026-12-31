@@ -1,11 +1,18 @@
 package com.anik.grade3.feature.identity
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.net.Uri
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,12 +29,16 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.CameraAlt
+import androidx.compose.material.icons.outlined.Crop
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.RotateRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -46,8 +57,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
@@ -55,25 +68,57 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 fun IdentityScreen(
     viewModel: IdentityViewModel = hiltViewModel()
 ) {
+    val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val profile = state.profile
 
-    var activeSlot by remember { mutableStateOf<IdentityImageSlot?>(null) }
+    var activeGallerySlot by remember { mutableStateOf<IdentityImageSlot?>(null) }
+    var pendingCameraSlot by remember { mutableStateOf<IdentityImageSlot?>(null) }
+    var activeCameraSlot by remember { mutableStateOf<IdentityImageSlot?>(null) }
+    var showPermissionDeniedDialog by remember { mutableStateOf(false) }
+
+    var fullScreenImage by remember { mutableStateOf<Pair<String, Bitmap>?>(null) }
+    var cropTarget by remember { mutableStateOf<Pair<IdentityImageSlot, Bitmap>?>(null) }
     var showAddFieldDialog by remember { mutableStateOf(false) }
 
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
-        val slot = activeSlot
+        val slot = activeGallerySlot
         if (uri != null && slot != null) {
             viewModel.pickImage(slot, uri)
         }
-        activeSlot = null
+        activeGallerySlot = null
     }
 
-    fun launchPicker(slot: IdentityImageSlot) {
-        activeSlot = slot
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val slot = pendingCameraSlot
+        pendingCameraSlot = null
+        if (granted && slot != null) {
+            activeCameraSlot = slot
+        } else {
+            showPermissionDeniedDialog = true
+        }
+    }
+
+    fun launchGallery(slot: IdentityImageSlot) {
+        activeGallerySlot = slot
         photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    }
+
+    fun launchCamera(slot: IdentityImageSlot) {
+        val granted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.CAMERA
+        ) == PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            activeCameraSlot = slot
+        } else {
+            pendingCameraSlot = slot
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+        }
     }
 
     Column(
@@ -89,46 +134,115 @@ fun IdentityScreen(
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(
-                text = "সব তথ্য ও ছবি শুধু আপনার ফোনেই গোপন স্টোরেজে থাকে (ক্লাউড ব্যাকআপ বন্ধ)। এই তথ্য স্বয়ংক্রিয়ভাবে আপনার পে স্লিপে যুক্ত হবে।",
+                text = "সব তথ্য ও ছবি শুধু আপনার ফোনেই গোপন স্টোরেজে থাকে (ক্লাউড ব্যাকআপ বন্ধ, ইন্টারনেট নেই)। এই তথ্য স্বয়ংক্রিয়ভাবে আপনার পে স্লিপে যুক্ত হবে।",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
                 modifier = Modifier.padding(12.dp)
             )
         }
 
+        // Company Name & Optional Logo at the very TOP (single source reusing profile.factory)
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("কোম্পানির তথ্য", style = MaterialTheme.typography.titleMedium)
+                TextFieldItem(
+                    label = "কোম্পানির নাম",
+                    value = profile.factory
+                ) { v ->
+                    viewModel.updateProfile { copy(factory = v) }
+                }
+                if (profile.factory.isBlank()) {
+                    Text(
+                        text = "কোম্পানির নাম যোগ করুন — এটি পে স্লিপের উপরে বড় শিরোনাম হিসেবে দেখাবে।",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                ImageSlotCard(
+                    title = "কোম্পানির লোগো (ঐচ্ছিক)",
+                    imagePath = profile.logoPath,
+                    heightDp = 96,
+                    loadBitmap = { viewModel.loadBitmap(it, 600) },
+                    onCamera = { launchCamera(IdentityImageSlot.COMPANY_LOGO) },
+                    onGallery = { launchGallery(IdentityImageSlot.COMPANY_LOGO) },
+                    onRotate = { viewModel.rotateImage(IdentityImageSlot.COMPANY_LOGO) },
+                    onCrop = { bmp -> cropTarget = IdentityImageSlot.COMPANY_LOGO to bmp },
+                    onRemove = { viewModel.removeImage(IdentityImageSlot.COMPANY_LOGO) },
+                    onFullScreen = { bmp -> fullScreenImage = "কোম্পানির লোগো" to bmp }
+                )
+            }
+        }
+
+        // Processing banner
+        if (state.isProcessingImage) {
+            Surface(
+                color = MaterialTheme.colorScheme.primaryContainer,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.5.dp)
+                    Text(
+                        text = state.processingLabel.ifBlank { "ছবি প্রসেস করা হচ্ছে..." },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
+            }
+        }
+
         // Photos section
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(
                 modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Text("ছবি ও আইডি কার্ড", style = MaterialTheme.typography.titleMedium)
 
                 ImageSlotCard(
                     title = "ব্যক্তিগত ছবি (পে স্লিপে দেখাবে)",
                     imagePath = profile.photoPath,
-                    heightDp = 120,
-                    loadBitmap = { viewModel.loadBitmap(it, 500) },
-                    onPick = { launchPicker(IdentityImageSlot.PROFILE_PHOTO) },
-                    onRemove = { viewModel.removeImage(IdentityImageSlot.PROFILE_PHOTO) }
+                    heightDp = 150,
+                    loadBitmap = { viewModel.loadBitmap(it, 800) },
+                    onCamera = { launchCamera(IdentityImageSlot.PROFILE_PHOTO) },
+                    onGallery = { launchGallery(IdentityImageSlot.PROFILE_PHOTO) },
+                    onRotate = { viewModel.rotateImage(IdentityImageSlot.PROFILE_PHOTO) },
+                    onCrop = { bmp -> cropTarget = IdentityImageSlot.PROFILE_PHOTO to bmp },
+                    onRemove = { viewModel.removeImage(IdentityImageSlot.PROFILE_PHOTO) },
+                    onFullScreen = { bmp -> fullScreenImage = "ব্যক্তিগত ছবি" to bmp }
                 )
 
                 ImageSlotCard(
                     title = "আইডি কার্ড — সামনের দিক",
                     imagePath = profile.idFrontPath,
-                    heightDp = 140,
-                    loadBitmap = { viewModel.loadBitmap(it, 900) },
-                    onPick = { launchPicker(IdentityImageSlot.ID_FRONT) },
-                    onRemove = { viewModel.removeImage(IdentityImageSlot.ID_FRONT) }
+                    heightDp = 170,
+                    loadBitmap = { viewModel.loadBitmap(it, 1200) },
+                    onCamera = { launchCamera(IdentityImageSlot.ID_FRONT) },
+                    onGallery = { launchGallery(IdentityImageSlot.ID_FRONT) },
+                    onRotate = { viewModel.rotateImage(IdentityImageSlot.ID_FRONT) },
+                    onCrop = { bmp -> cropTarget = IdentityImageSlot.ID_FRONT to bmp },
+                    onRemove = { viewModel.removeImage(IdentityImageSlot.ID_FRONT) },
+                    onFullScreen = { bmp -> fullScreenImage = "আইডি কার্ড — সামনে" to bmp }
                 )
 
                 ImageSlotCard(
                     title = "আইডি কার্ড — পিছনের দিক",
                     imagePath = profile.idBackPath,
-                    heightDp = 140,
-                    loadBitmap = { viewModel.loadBitmap(it, 900) },
-                    onPick = { launchPicker(IdentityImageSlot.ID_BACK) },
-                    onRemove = { viewModel.removeImage(IdentityImageSlot.ID_BACK) }
+                    heightDp = 170,
+                    loadBitmap = { viewModel.loadBitmap(it, 1200) },
+                    onCamera = { launchCamera(IdentityImageSlot.ID_BACK) },
+                    onGallery = { launchGallery(IdentityImageSlot.ID_BACK) },
+                    onRotate = { viewModel.rotateImage(IdentityImageSlot.ID_BACK) },
+                    onCrop = { bmp -> cropTarget = IdentityImageSlot.ID_BACK to bmp },
+                    onRemove = { viewModel.removeImage(IdentityImageSlot.ID_BACK) },
+                    onFullScreen = { bmp -> fullScreenImage = "আইডি কার্ড — পিছনে" to bmp }
                 )
             }
         }
@@ -165,9 +279,6 @@ fun IdentityScreen(
                     TextFieldItem("রক্তের গ্রুপ", profile.bloodGroup, Modifier.weight(1f)) { v ->
                         viewModel.updateProfile { copy(bloodGroup = v) }
                     }
-                }
-                TextFieldItem("কারখানা / ফ্যাক্টরি", profile.factory) { v ->
-                    viewModel.updateProfile { copy(factory = v) }
                 }
                 TextFieldItem("যোগদানের তারিখ", profile.joiningDate) { v ->
                     viewModel.updateProfile { copy(joiningDate = v) }
@@ -270,6 +381,93 @@ fun IdentityScreen(
         Spacer(modifier = Modifier.height(12.dp))
     }
 
+    // In-app CameraX capture dialog
+    activeCameraSlot?.let { slot ->
+        val label = when (slot) {
+            IdentityImageSlot.PROFILE_PHOTO -> "ব্যক্তিগত ছবি"
+            IdentityImageSlot.ID_FRONT -> "আইডি কার্ড — সামনে"
+            IdentityImageSlot.ID_BACK -> "আইডি কার্ড — পিছনে"
+            IdentityImageSlot.COMPANY_LOGO -> "কোম্পানির লোগো"
+        }
+        CameraCaptureDialog(
+            title = label,
+            isIdCard = slot.isIdCard,
+            allowFrontCamera = slot == IdentityImageSlot.PROFILE_PHOTO,
+            onCaptured = { file, guideRect ->
+                activeCameraSlot = null
+                viewModel.onCameraCaptured(slot, file, guideRect)
+            },
+            onDismiss = { activeCameraSlot = null }
+        )
+    }
+
+    // Permission denied explanation with Settings shortcut
+    if (showPermissionDeniedDialog) {
+        AlertDialog(
+            onDismissRequest = { showPermissionDeniedDialog = false },
+            title = { Text("ক্যামেরা পারমিশন প্রয়োজন") },
+            text = {
+                Text("অ্যাপের ভেতর থেকে ছবি তুলতে ক্যামেরা অনুমতি দিন। আপনি চাইলে গ্যালারি থেকে ছবি নির্বাচন করতে বা নিজে তথ্য টাইপ করতে পারবেন।")
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showPermissionDeniedDialog = false
+                        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                            data = Uri.fromParts("package", context.packageName, null)
+                        }
+                        context.startActivity(intent)
+                    }
+                ) {
+                    Text("সেটিংস খুলুন")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPermissionDeniedDialog = false }) {
+                    Text("ঠিক আছে")
+                }
+            }
+        )
+    }
+
+    // Full-screen zoomable preview
+    fullScreenImage?.let { (title, bitmap) ->
+        FullScreenImageDialog(
+            title = title,
+            bitmap = bitmap,
+            onDismiss = { fullScreenImage = null }
+        )
+    }
+
+    // Crop dialog
+    cropTarget?.let { (slot, bitmap) ->
+        ImageCropDialog(
+            title = when (slot) {
+                IdentityImageSlot.PROFILE_PHOTO -> "ব্যক্তিগত ছবি"
+                IdentityImageSlot.ID_FRONT -> "আইডি কার্ড — সামনে"
+                IdentityImageSlot.ID_BACK -> "আইডি কার্ড — পিছনে"
+                IdentityImageSlot.COMPANY_LOGO -> "কোম্পানির লোগো"
+            },
+            bitmap = bitmap,
+            onApplyCrop = { rect ->
+                cropTarget = null
+                viewModel.cropImage(slot, rect)
+            },
+            onDismiss = { cropTarget = null }
+        )
+    }
+
+    // OCR review dialog (after front/back ID card scan or pick)
+    state.pendingOcrReview?.let { review ->
+        IdScanReviewDialog(
+            previewBitmap = review.previewBitmap,
+            parsed = review.parsed,
+            currentProfile = profile,
+            onConfirm = { fields -> viewModel.confirmOcrFields(fields) },
+            onDismiss = { viewModel.dismissOcrReview() }
+        )
+    }
+
     if (showAddFieldDialog) {
         AddCustomFieldDialog(
             onDismiss = { showAddFieldDialog = false },
@@ -286,9 +484,13 @@ private fun ImageSlotCard(
     title: String,
     imagePath: String,
     heightDp: Int,
-    loadBitmap: (String) -> android.graphics.Bitmap?,
-    onPick: () -> Unit,
-    onRemove: () -> Unit
+    loadBitmap: (String) -> Bitmap?,
+    onCamera: () -> Unit,
+    onGallery: () -> Unit,
+    onRotate: () -> Unit,
+    onCrop: (Bitmap) -> Unit,
+    onRemove: () -> Unit,
+    onFullScreen: (Bitmap) -> Unit
 ) {
     val bitmap = remember(imagePath) {
         if (imagePath.isNotBlank()) loadBitmap(imagePath) else null
@@ -301,14 +503,15 @@ private fun ImageSlotCard(
                 .height(heightDp.dp)
                 .clip(RoundedCornerShape(10.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant)
-                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(10.dp)),
+                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(10.dp))
+                .clickable(enabled = bitmap != null) { bitmap?.let(onFullScreen) },
             contentAlignment = Alignment.Center
         ) {
             if (bitmap != null) {
                 Image(
                     bitmap = bitmap.asImageBitmap(),
                     contentDescription = title,
-                    contentScale = ContentScale.Crop,
+                    contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize()
                 )
             } else {
@@ -319,20 +522,74 @@ private fun ImageSlotCard(
                 )
             }
         }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            OutlinedButton(
-                onClick = onPick,
-                modifier = Modifier.weight(1f)
+
+        if (bitmap == null) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(Icons.Outlined.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.size(6.dp))
-                Text(if (bitmap == null) "ছবি নির্বাচন" else "বদলান")
+                Button(
+                    onClick = onCamera,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Outlined.CameraAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.size(6.dp))
+                    Text("ক্যামেরা")
+                }
+                OutlinedButton(
+                    onClick = onGallery,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Outlined.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.size(6.dp))
+                    Text("গ্যালারি")
+                }
             }
-            if (bitmap != null) {
+        } else {
+            // Secondary actions when a photo exists: আবার তুলুন, ঘোরান, ক্রপ, মুছুন + গ্যালারি
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onCamera,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.size(4.dp))
+                    Text("আবার তুলুন")
+                }
+                OutlinedButton(
+                    onClick = onGallery,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Outlined.PhotoLibrary, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.size(4.dp))
+                    Text("গ্যালারি")
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                TextButton(onClick = onRotate) {
+                    Icon(Icons.Outlined.RotateRight, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.size(4.dp))
+                    Text("ঘোরান")
+                }
+                TextButton(onClick = { onCrop(bitmap) }) {
+                    Icon(Icons.Outlined.Crop, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.size(4.dp))
+                    Text("ক্রপ")
+                }
                 TextButton(onClick = onRemove) {
+                    Icon(
+                        Icons.Outlined.Delete,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.size(4.dp))
                     Text("মুছুন", color = MaterialTheme.colorScheme.error)
                 }
             }

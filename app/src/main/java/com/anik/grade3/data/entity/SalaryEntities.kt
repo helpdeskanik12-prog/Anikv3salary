@@ -42,6 +42,7 @@ data class MonthSnapshotEntity(
     val weeklyAdvance: String = "0",
     val apanBazar: String = "0",
     val compensatoryLeaveUsed: Int = 0,
+    val companyName: String = "",
     val updatedAtEpochMs: Long = System.currentTimeMillis()
 ) {
     fun toSalarySettings(): SalarySettings = SalarySettings(
@@ -78,7 +79,8 @@ data class MonthSnapshotEntity(
             year: Int,
             month: Int,
             settings: SalarySettings,
-            adjustments: MonthlyAdjustments = MonthlyAdjustments()
+            adjustments: MonthlyAdjustments = MonthlyAdjustments(),
+            companyName: String = ""
         ): MonthSnapshotEntity = MonthSnapshotEntity(
             yearMonth = key(year, month),
             year = year,
@@ -104,6 +106,7 @@ data class MonthSnapshotEntity(
             weeklyAdvance = adjustments.weeklyAdvance.toPlainString(),
             apanBazar = adjustments.apanBazar.toPlainString(),
             compensatoryLeaveUsed = adjustments.compensatoryLeaveUsed,
+            companyName = companyName,
             updatedAtEpochMs = System.currentTimeMillis()
         )
     }

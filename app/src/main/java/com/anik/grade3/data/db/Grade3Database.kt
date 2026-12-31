@@ -20,7 +20,7 @@ import com.anik.grade3.data.entity.PunchRecordEntity
         IdentityProfileEntity::class,
         PunchRecordEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 abstract class Grade3Database : RoomDatabase() {
@@ -103,6 +103,29 @@ abstract class Grade3Database : RoomDatabase() {
                 )
                 db.execSQL(
                     "CREATE INDEX IF NOT EXISTS `index_punch_records_punchInEpochMs` ON `punch_records` (`punchInEpochMs`)"
+                )
+            }
+        }
+
+        /**
+         * Non-destructive migration v4 -> v5:
+         * - Adds optional `logoPath` to `identity_profile` (reusing `factory` as single source of truth for company name).
+         * - Adds `companyName` snapshot column to `month_snapshots` and backfills it from existing `factory` data.
+         */
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE `identity_profile` ADD COLUMN `logoPath` TEXT NOT NULL DEFAULT ''"
+                )
+                db.execSQL(
+                    "ALTER TABLE `month_snapshots` ADD COLUMN `companyName` TEXT NOT NULL DEFAULT ''"
+                )
+                db.execSQL(
+                    """
+                    UPDATE `month_snapshots`
+                    SET `companyName` = COALESCE((SELECT `factory` FROM `identity_profile` WHERE `id` = 1), '')
+                    WHERE `companyName` = ''
+                    """.trimIndent()
                 )
             }
         }

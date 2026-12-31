@@ -36,6 +36,7 @@ data class IdentityProfileEntity(
     val photoPath: String = "",
     val idFrontPath: String = "",
     val idBackPath: String = "",
+    val logoPath: String = "",
     val customFieldsJson: String = "[]"
 ) {
     fun customFields(): List<CustomIdentityField> =

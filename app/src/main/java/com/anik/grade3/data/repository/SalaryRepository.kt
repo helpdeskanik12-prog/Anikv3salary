@@ -1,6 +1,7 @@
 package com.anik.grade3.data.repository
 
 import com.anik.grade3.data.dao.DailyAttendanceDao
+import com.anik.grade3.data.dao.IdentityProfileDao
 import com.anik.grade3.data.dao.MonthSnapshotDao
 import com.anik.grade3.data.entity.DailyAttendanceEntity
 import com.anik.grade3.data.entity.MonthSnapshotEntity
@@ -19,6 +20,7 @@ import javax.inject.Singleton
 class SalaryRepository @Inject constructor(
     private val snapshotDao: MonthSnapshotDao,
     private val attendanceDao: DailyAttendanceDao,
+    private val identityProfileDao: IdentityProfileDao,
     private val preferences: AppPreferencesRepository
 ) {
     /**
@@ -74,7 +76,8 @@ class SalaryRepository @Inject constructor(
         val existing = snapshotDao.getSnapshot(key)
         if (existing != null) return existing
         val defaults = preferences.getDefaultSettings()
-        val created = MonthSnapshotEntity.from(year, month, defaults)
+        val companyName = identityProfileDao.getProfile()?.factory.orEmpty()
+        val created = MonthSnapshotEntity.from(year, month, defaults, companyName = companyName)
         snapshotDao.upsertSnapshot(created)
         return created
     }
@@ -85,7 +88,8 @@ class SalaryRepository @Inject constructor(
             year = year,
             month = month,
             settings = settings,
-            adjustments = current.toMonthlyAdjustments()
+            adjustments = current.toMonthlyAdjustments(),
+            companyName = current.companyName
         )
         snapshotDao.upsertSnapshot(updated)
     }
@@ -96,7 +100,8 @@ class SalaryRepository @Inject constructor(
             year = year,
             month = month,
             settings = current.toSalarySettings(),
-            adjustments = adjustments
+            adjustments = adjustments,
+            companyName = current.companyName
         )
         snapshotDao.upsertSnapshot(updated)
     }
