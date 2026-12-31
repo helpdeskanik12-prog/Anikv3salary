@@ -8,6 +8,7 @@ import com.anik.grade3.data.repository.IdentityRepository
 import com.anik.grade3.domain.calculator.SalaryCalculator
 import com.anik.grade3.domain.model.DerivedRates
 import com.anik.grade3.domain.model.GradeWageRow
+import com.anik.grade3.domain.model.PunchRuleSettings
 import com.anik.grade3.domain.model.SalarySettings
 import com.anik.grade3.domain.model.WageTableStatus
 import com.anik.grade3.domain.model.WageTableVersion
@@ -133,6 +134,13 @@ class SettingsViewModel @Inject constructor(
             initialValue = 3
         )
 
+    val punchRules: StateFlow<PunchRuleSettings> = preferences.punchRuleSettingsFlow
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = PunchRuleSettings()
+        )
+
     private val _form = MutableStateFlow(SettingsFormState())
     val form: StateFlow<SettingsFormState> = _form.asStateFlow()
 
@@ -215,13 +223,37 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun savePunchRules(rules: PunchRuleSettings) {
+        viewModelScope.launch {
+            preferences.savePunchRuleSettings(rules)
+            _form.update {
+                it.copy(
+                    message = "পাঞ্চ ও OT নিয়মাবলি সংরক্ষিত হয়েছে। পরবর্তী পাঞ্চে প্রযোজ্য হবে।",
+                    isError = false
+                )
+            }
+        }
+    }
+
+    fun resetPunchRules() {
+        viewModelScope.launch {
+            preferences.resetPunchRuleSettings()
+            _form.update {
+                it.copy(
+                    message = "পাঞ্চ ও OT নিয়মাবলি ডিফল্টে রিসেট হয়েছে।",
+                    isError = false
+                )
+            }
+        }
+    }
+
     fun restoreBackupJson(rawJson: String) {
         viewModelScope.launch {
             backupRepository.restoreJson(rawJson)
                 .onSuccess { result ->
                     val refreshed = preferences.getDefaultSettings()
                     _form.value = SettingsFormState.from(refreshed).copy(
-                        message = "ব্যাকআপ সফলভাবে ফিরিয়ে আনা হয়েছে (${result.monthsRestored} মাস, ${result.attendanceRowsRestored} দিনের হাজিরা)।",
+                        message = "ব্যাকআপ সফলভাবে ফিরিয়ে আনা হয়েছে (${result.monthsRestored} মাস, ${result.attendanceRowsRestored} দিনের হাজিরা, ${result.punchRowsRestored} পাঞ্চ)।",
                         isError = false
                     )
                 }

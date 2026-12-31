@@ -54,6 +54,7 @@ fun SettingsScreen(
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val wageTable by viewModel.activeWageTable.collectAsStateWithLifecycle()
     val selectedGrade by viewModel.selectedGrade.collectAsStateWithLifecycle()
+    val punchRules by viewModel.punchRules.collectAsStateWithLifecycle()
     val previewRates = form.previewRates()
 
     val context = LocalContext.current
@@ -367,6 +368,14 @@ fun SettingsScreen(
                 Text("সংরক্ষণ করুন")
             }
         }
+
+        // Editable Punch & OT rules (persisted in DataStore)
+        PunchRuleSettingsCard(
+            currentRules = punchRules,
+            onSave = viewModel::savePunchRules,
+            onReset = viewModel::resetPunchRules
+        )
+
         // Offline Backup & Restore card (SAF, zero extra permissions)
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(

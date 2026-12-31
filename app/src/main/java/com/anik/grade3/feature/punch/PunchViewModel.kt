@@ -60,7 +60,7 @@ class PunchViewModel @Inject constructor(
                     _pulseTick.value++
                 }
                 is PunchActionResult.PunchedOut -> {
-                    _message.value = "আউট পাঞ্চ সফল হয়েছে। OT ও বিল হিসাব হয়েছে।" to false
+                    _message.value = "আউট পাঞ্চ সফল হয়েছে। OT, বিল হিসাব ও দৈনিক হাজিরায় সিঙ্ক হয়েছে।" to false
                     _pulseTick.value++
                 }
                 is PunchActionResult.BlockedDoublePunch -> {

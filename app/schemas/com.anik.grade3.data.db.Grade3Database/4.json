@@ -1,0 +1,491 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 4,
+    "identityHash": "959deda798d2c0bd8d0f4729b990c0f8",
+    "entities": [
+      {
+        "tableName": "month_snapshots",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`yearMonth` TEXT NOT NULL, `year` INTEGER NOT NULL, `month` INTEGER NOT NULL, `basic` TEXT NOT NULL, `houseRentPercent` TEXT NOT NULL, `medical` TEXT NOT NULL, `transport` TEXT NOT NULL, `food` TEXT NOT NULL, `workingDays` INTEGER NOT NULL, `attendanceBonus` TEXT NOT NULL, `dailyDutyHours` TEXT NOT NULL, `otMultiplier` TEXT NOT NULL, `baseHours` TEXT NOT NULL, `nightBill` TEXT NOT NULL, `tiffinBill` TEXT NOT NULL, `pfPercent` TEXT NOT NULL, `pfEnabled` INTEGER NOT NULL, `taxPercent` TEXT NOT NULL, `arrears` TEXT NOT NULL, `shortHoursDeduction` TEXT NOT NULL, `pfLoan` TEXT NOT NULL, `weeklyAdvance` TEXT NOT NULL, `apanBazar` TEXT NOT NULL, `compensatoryLeaveUsed` INTEGER NOT NULL, `updatedAtEpochMs` INTEGER NOT NULL, PRIMARY KEY(`yearMonth`))",
+        "fields": [
+          {
+            "fieldPath": "yearMonth",
+            "columnName": "yearMonth",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "year",
+            "columnName": "year",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "month",
+            "columnName": "month",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "basic",
+            "columnName": "basic",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "houseRentPercent",
+            "columnName": "houseRentPercent",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "medical",
+            "columnName": "medical",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "transport",
+            "columnName": "transport",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "food",
+            "columnName": "food",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "workingDays",
+            "columnName": "workingDays",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "attendanceBonus",
+            "columnName": "attendanceBonus",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dailyDutyHours",
+            "columnName": "dailyDutyHours",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "otMultiplier",
+            "columnName": "otMultiplier",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "baseHours",
+            "columnName": "baseHours",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nightBill",
+            "columnName": "nightBill",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tiffinBill",
+            "columnName": "tiffinBill",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pfPercent",
+            "columnName": "pfPercent",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pfEnabled",
+            "columnName": "pfEnabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "taxPercent",
+            "columnName": "taxPercent",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "arrears",
+            "columnName": "arrears",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "shortHoursDeduction",
+            "columnName": "shortHoursDeduction",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pfLoan",
+            "columnName": "pfLoan",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "weeklyAdvance",
+            "columnName": "weeklyAdvance",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "apanBazar",
+            "columnName": "apanBazar",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "compensatoryLeaveUsed",
+            "columnName": "compensatoryLeaveUsed",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAtEpochMs",
+            "columnName": "updatedAtEpochMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "yearMonth"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "daily_attendance",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`yearMonth` TEXT NOT NULL, `dayOfMonth` INTEGER NOT NULL, `statusName` TEXT NOT NULL, `otHours` TEXT NOT NULL, `nightDuty` INTEGER NOT NULL, `tiffin` INTEGER NOT NULL, `note` TEXT NOT NULL, PRIMARY KEY(`yearMonth`, `dayOfMonth`), FOREIGN KEY(`yearMonth`) REFERENCES `month_snapshots`(`yearMonth`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "yearMonth",
+            "columnName": "yearMonth",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dayOfMonth",
+            "columnName": "dayOfMonth",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "statusName",
+            "columnName": "statusName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "otHours",
+            "columnName": "otHours",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nightDuty",
+            "columnName": "nightDuty",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tiffin",
+            "columnName": "tiffin",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "note",
+            "columnName": "note",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "yearMonth",
+            "dayOfMonth"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_daily_attendance_yearMonth",
+            "unique": false,
+            "columnNames": [
+              "yearMonth"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_daily_attendance_yearMonth` ON `${TABLE_NAME}` (`yearMonth`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "month_snapshots",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "yearMonth"
+            ],
+            "referencedColumns": [
+              "yearMonth"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "identity_profile",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `name` TEXT NOT NULL, `employeeId` TEXT NOT NULL, `designation` TEXT NOT NULL, `department` TEXT NOT NULL, `section` TEXT NOT NULL, `line` TEXT NOT NULL, `grade` TEXT NOT NULL, `factory` TEXT NOT NULL, `joiningDate` TEXT NOT NULL, `phone` TEXT NOT NULL, `bloodGroup` TEXT NOT NULL, `address` TEXT NOT NULL, `photoPath` TEXT NOT NULL, `idFrontPath` TEXT NOT NULL, `idBackPath` TEXT NOT NULL, `customFieldsJson` TEXT NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "employeeId",
+            "columnName": "employeeId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "designation",
+            "columnName": "designation",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "department",
+            "columnName": "department",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "section",
+            "columnName": "section",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "line",
+            "columnName": "line",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "grade",
+            "columnName": "grade",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "factory",
+            "columnName": "factory",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "joiningDate",
+            "columnName": "joiningDate",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "phone",
+            "columnName": "phone",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bloodGroup",
+            "columnName": "bloodGroup",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "address",
+            "columnName": "address",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "photoPath",
+            "columnName": "photoPath",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "idFrontPath",
+            "columnName": "idFrontPath",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "idBackPath",
+            "columnName": "idBackPath",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "customFieldsJson",
+            "columnName": "customFieldsJson",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "punch_records",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `yearMonth` TEXT NOT NULL, `dayOfMonth` INTEGER NOT NULL, `punchInEpochMs` INTEGER NOT NULL, `punchOutEpochMs` INTEGER, `shiftTypeName` TEXT NOT NULL, `statusName` TEXT NOT NULL, `otHours` TEXT NOT NULL, `shortMinutes` INTEGER NOT NULL, `qualifiesForTiffin` INTEGER NOT NULL, `qualifiesForNightBill` INTEGER NOT NULL, `isManualCorrection` INTEGER NOT NULL, `correctionNote` TEXT NOT NULL, `createdAtEpochMs` INTEGER NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "yearMonth",
+            "columnName": "yearMonth",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dayOfMonth",
+            "columnName": "dayOfMonth",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "punchInEpochMs",
+            "columnName": "punchInEpochMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "punchOutEpochMs",
+            "columnName": "punchOutEpochMs",
+            "affinity": "INTEGER",
+            "notNull": false
+          },
+          {
+            "fieldPath": "shiftTypeName",
+            "columnName": "shiftTypeName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "statusName",
+            "columnName": "statusName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "otHours",
+            "columnName": "otHours",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "shortMinutes",
+            "columnName": "shortMinutes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "qualifiesForTiffin",
+            "columnName": "qualifiesForTiffin",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "qualifiesForNightBill",
+            "columnName": "qualifiesForNightBill",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isManualCorrection",
+            "columnName": "isManualCorrection",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "correctionNote",
+            "columnName": "correctionNote",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAtEpochMs",
+            "columnName": "createdAtEpochMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_punch_records_yearMonth_dayOfMonth",
+            "unique": false,
+            "columnNames": [
+              "yearMonth",
+              "dayOfMonth"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_punch_records_yearMonth_dayOfMonth` ON `${TABLE_NAME}` (`yearMonth`, `dayOfMonth`)"
+          },
+          {
+            "name": "index_punch_records_punchInEpochMs",
+            "unique": false,
+            "columnNames": [
+              "punchInEpochMs"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_punch_records_punchInEpochMs` ON `${TABLE_NAME}` (`punchInEpochMs`)"
+          }
+        ],
+        "foreignKeys": []
+      }
+    ],
+    "views": [],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '959deda798d2c0bd8d0f4729b990c0f8')"
+    ]
+  }
+}
