@@ -53,7 +53,7 @@ fun MonthSwitcherBar(
                 )
             }
             Text(
-                text = BengaliDateUtils.formatMonthYear(yearMonth),
+                text = BengaliDateUtils.formatMonthYear(yearMonth.year, yearMonth.monthValue),
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
