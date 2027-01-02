@@ -127,27 +127,50 @@ class SalaryCalculatorTest {
     fun februaryAndLeapYear_dayCountsAreExact() {
         val nonLeap = SalaryCalculator.calculateMonth(2026, 2)
         assertEquals(28, nonLeap.calendarDays)
-        assertEquals(28, nonLeap.payableWageDays)
+        assertEquals(0, nonLeap.payableWageDays)
+        assertEquals(false, nonLeap.hasAttendanceEntries)
         assertEquals(28, nonLeap.dailyCalculations.size)
 
         val leap = SalaryCalculator.calculateMonth(2024, 2)
         assertEquals(29, leap.calendarDays)
-        assertEquals(29, leap.payableWageDays)
+        assertEquals(0, leap.payableWageDays)
+        assertEquals(false, leap.hasAttendanceEntries)
         assertEquals(29, leap.dailyCalculations.size)
     }
 
     @Test
-    fun emptyMonth_hasZeroWorkAndExactNet() {
+    fun emptyMonth_hasZeroWorkAndAllZeroAmounts() {
         val summary = SalaryCalculator.calculateMonth(2026, 11)
         assertEquals(30, summary.calendarDays)
         assertEquals(0, summary.workedDays)
         assertEquals(0, summary.absentDays)
+        assertEquals(false, summary.hasAttendanceEntries)
+        assertEquals(0, summary.payableWageDays)
         assertMoney("0.00", summary.totalDailyPay)
         assertMoney("0.00", summary.totalOtPay)
-        assertMoney("825.00", summary.attendanceBonus)
-        assertMoney("825.00", summary.totalEarnings)
-        assertMoney("883.20", summary.totalDeductions)
-        assertMoney("-58.20", summary.netPay)
+        assertMoney("0.00", summary.attendanceBonus)
+        assertMoney("0.00", summary.totalEarnings)
+        assertMoney("0.00", summary.pf)
+        assertMoney("0.00", summary.tax)
+        assertMoney("0.00", summary.totalDeductions)
+        assertMoney("0.00", summary.netPay)
+    }
+
+    @Test
+    fun january2027_noAttendance_hasAllZeroAmounts() {
+        val summary = SalaryCalculator.calculateMonth(
+            year = 2027,
+            month = 1,
+            settings = SalarySettings(basic = BigDecimal("10648"), attendanceBonus = BigDecimal("825")),
+            entries = emptyList(),
+            adjustments = MonthlyAdjustments()
+        )
+        assertEquals(false, summary.hasAttendanceEntries)
+        assertMoney("0.00", summary.attendanceBonus, "bonus must be 0 when no attendance")
+        assertMoney("0.00", summary.pf, "pf must be 0 when no attendance")
+        assertMoney("0.00", summary.totalEarnings, "earnings must be 0 when no attendance")
+        assertMoney("0.00", summary.totalDeductions, "deductions must be 0 when no attendance")
+        assertMoney("0.00", summary.netPay, "netPay must be 0 when no attendance")
     }
 
     @Test

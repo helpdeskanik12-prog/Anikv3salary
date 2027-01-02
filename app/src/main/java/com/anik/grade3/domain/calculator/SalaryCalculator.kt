@@ -146,29 +146,61 @@ object SalaryCalculator {
             )
         }
 
+        val hasAttendanceEntries = byDay.values.any { input ->
+            input.status != AttendanceStatus.UNSELECTED ||
+                input.otHours.signum() > 0 ||
+                input.nightDuty ||
+                input.tiffin
+        }
+
         val absentDays = counts[AttendanceStatus.ABSENT] ?: 0
         val compensatoryDutyDays = counts[AttendanceStatus.COMPENSATORY_DUTY] ?: 0
-        val attendanceBonus = if (absentDays > 0) BigDecimal.ZERO else settings.attendanceBonus
 
-        val totalEarnings = totalDailyPay
-            .add(attendanceBonus, MC)
-            .add(adjustments.arrears, MC)
-            .add(totalOtPay, MC)
-            .add(totalNightPay, MC)
-            .add(totalTiffinPay, MC)
+        val attendanceBonus = if (!hasAttendanceEntries || absentDays > 0) {
+            BigDecimal.ZERO
+        } else {
+            settings.attendanceBonus
+        }
 
-        val totalDeductions = adjustments.shortHoursDeduction
-            .add(adjustments.pfLoan, MC)
-            .add(rates.pf, MC)
-            .add(rates.tax, MC)
+        val appliedArrears = if (hasAttendanceEntries) adjustments.arrears else BigDecimal.ZERO
+        val appliedShortDeduction = if (hasAttendanceEntries) adjustments.shortHoursDeduction else BigDecimal.ZERO
+        val appliedPfLoan = if (hasAttendanceEntries) adjustments.pfLoan else BigDecimal.ZERO
+        val appliedPf = if (hasAttendanceEntries) rates.pf else BigDecimal.ZERO
+        val appliedTax = if (hasAttendanceEntries) rates.tax else BigDecimal.ZERO
+        val appliedWeeklyAdvance = if (hasAttendanceEntries) adjustments.weeklyAdvance else BigDecimal.ZERO
+        val appliedApanBazar = if (hasAttendanceEntries) adjustments.apanBazar else BigDecimal.ZERO
 
-        val netPay = totalEarnings
-            .subtract(totalDeductions, MC)
-            .subtract(adjustments.weeklyAdvance, MC)
-            .subtract(adjustments.apanBazar, MC)
+        val totalEarnings = if (!hasAttendanceEntries) {
+            BigDecimal.ZERO
+        } else {
+            totalDailyPay
+                .add(attendanceBonus, MC)
+                .add(appliedArrears, MC)
+                .add(totalOtPay, MC)
+                .add(totalNightPay, MC)
+                .add(totalTiffinPay, MC)
+        }
+
+        val totalDeductions = if (!hasAttendanceEntries) {
+            BigDecimal.ZERO
+        } else {
+            appliedShortDeduction
+                .add(appliedPfLoan, MC)
+                .add(appliedPf, MC)
+                .add(appliedTax, MC)
+        }
+
+        val netPay = if (!hasAttendanceEntries) {
+            BigDecimal.ZERO
+        } else {
+            totalEarnings
+                .subtract(totalDeductions, MC)
+                .subtract(appliedWeeklyAdvance, MC)
+                .subtract(appliedApanBazar, MC)
+        }
 
         val compEarned = compensatoryDutyDays
-        val compUsed = adjustments.compensatoryLeaveUsed.coerceAtLeast(0)
+        val compUsed = if (hasAttendanceEntries) adjustments.compensatoryLeaveUsed.coerceAtLeast(0) else 0
 
         return MonthlySummary(
             year = year,
@@ -196,18 +228,19 @@ object SalaryCalculator {
             totalNightPay = totalNightPay,
             totalTiffinPay = totalTiffinPay,
             attendanceBonus = attendanceBonus,
-            arrears = adjustments.arrears,
+            arrears = appliedArrears,
             totalEarnings = totalEarnings,
-            shortHoursDeduction = adjustments.shortHoursDeduction,
-            pfLoan = adjustments.pfLoan,
-            pf = rates.pf,
-            tax = rates.tax,
+            shortHoursDeduction = appliedShortDeduction,
+            pfLoan = appliedPfLoan,
+            pf = appliedPf,
+            tax = appliedTax,
             totalDeductions = totalDeductions,
-            weeklyAdvance = adjustments.weeklyAdvance,
-            apanBazar = adjustments.apanBazar,
+            weeklyAdvance = appliedWeeklyAdvance,
+            apanBazar = appliedApanBazar,
             netPay = netPay,
-            payableWageDays = daysInMonth,
-            perWageDay = rates.perWageDay
+            payableWageDays = if (hasAttendanceEntries) daysInMonth else 0,
+            perWageDay = rates.perWageDay,
+            hasAttendanceEntries = hasAttendanceEntries
         )
     }
 

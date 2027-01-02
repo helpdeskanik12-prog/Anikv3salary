@@ -5,7 +5,11 @@ import com.anik.grade3.data.db.Grade3Database
 import com.anik.grade3.data.entity.DailyAttendanceEntity
 import com.anik.grade3.data.entity.IdentityProfileEntity
 import com.anik.grade3.data.entity.MonthSnapshotEntity
+import com.anik.grade3.data.entity.PunchRecordEntity
+import com.anik.grade3.domain.model.AttendanceStatus
 import com.anik.grade3.domain.model.GradeWageRow
+import com.anik.grade3.domain.model.OtRoundingMode
+import com.anik.grade3.domain.model.PunchRuleSettings
 import com.anik.grade3.domain.model.SalarySettings
 import com.anik.grade3.domain.model.WageTableStatus
 import com.anik.grade3.domain.model.WageTableVersion
@@ -14,6 +18,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.math.BigDecimal
+import java.time.LocalTime
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -43,6 +48,7 @@ data class BackupSnapshotDto(
     val weeklyAdvance: String = "0",
     val apanBazar: String = "0",
     val compensatoryLeaveUsed: Int = 0,
+    val companyName: String = "",
     val updatedAtEpochMs: Long = 0L
 )
 
@@ -115,20 +121,58 @@ data class BackupSalarySettingsDto(
 )
 
 @Serializable
+data class BackupPunchDto(
+    val id: Long = 0L,
+    val yearMonth: String,
+    val dayOfMonth: Int,
+    val punchInEpochMs: Long,
+    val punchOutEpochMs: Long? = null,
+    val shiftTypeName: String,
+    val statusName: String,
+    val otHours: String = "0",
+    val shortMinutes: Long = 0L,
+    val qualifiesForTiffin: Boolean = false,
+    val qualifiesForNightBill: Boolean = false,
+    val isManualCorrection: Boolean = false,
+    val correctionNote: String = "",
+    val createdAtEpochMs: Long = 0L
+)
+
+@Serializable
+data class BackupPunchRuleDto(
+    val shiftWorkHours: Int = 8,
+    val breakMinutes: Int = 60,
+    val otRounding: String = OtRoundingMode.NONE.name,
+    val dayTiffinMinOtHours: String = "3",
+    val dayTiffinCutoffHour: Int = 23,
+    val dayTiffinCutoffMinute: Int = 0,
+    val dayNightBillCutoffHour: Int = 1,
+    val dayNightBillCutoffMinute: Int = 0,
+    val nightTiffinMinOtHours: String = "2",
+    val nightShiftStartHour: Int = 16,
+    val nightShiftEndHourExclusive: Int = 4,
+    val offDayDefaultStatus: String = AttendanceStatus.COMPENSATORY_DUTY.name,
+    val doublePunchCooldownSeconds: Int = 60
+)
+
+@Serializable
 data class AppBackupPayload(
-    val formatVersion: Int = 1,
+    val formatVersion: Int = 2,
     val exportedAtEpochMs: Long = System.currentTimeMillis(),
     val selectedGrade: Int = 3,
     val defaultSettings: BackupSalarySettingsDto,
     val wageTable: BackupWageTableDto,
     val snapshots: List<BackupSnapshotDto>,
     val attendances: List<BackupAttendanceDto>,
-    val identity: BackupIdentityDto? = null
+    val identity: BackupIdentityDto? = null,
+    val punchRecords: List<BackupPunchDto> = emptyList(),
+    val punchRules: BackupPunchRuleDto? = null
 )
 
 data class BackupRestoreResult(
     val monthsRestored: Int,
-    val attendanceRowsRestored: Int
+    val attendanceRowsRestored: Int,
+    val punchRowsRestored: Int = 0
 )
 
 /**
@@ -150,19 +194,23 @@ class LocalBackupRepository @Inject constructor(
         val snapshots = database.monthSnapshotDao().getAllSnapshots()
         val attendances = database.dailyAttendanceDao().getAllEntries()
         val identity = database.identityProfileDao().getProfile()
+        val punches = database.punchRecordDao().getAllPunches()
         val settings = preferences.getDefaultSettings()
+        val punchRules = preferences.getPunchRuleSettings()
         val wageTable = preferences.activeWageTableFlow.first()
         val selectedGrade = preferences.selectedGradeFlow.first()
 
         val payload = AppBackupPayload(
-            formatVersion = 1,
+            formatVersion = 2,
             exportedAtEpochMs = System.currentTimeMillis(),
             selectedGrade = selectedGrade,
             defaultSettings = settings.toDto(),
             wageTable = wageTable.toDto(),
             snapshots = snapshots.map { it.toDto() },
             attendances = attendances.map { it.toDto() },
-            identity = identity?.toDto()
+            identity = identity?.toDto(),
+            punchRecords = punches.map { it.toDto() },
+            punchRules = punchRules.toDto()
         )
         return json.encodeToString(payload)
     }
@@ -180,6 +228,11 @@ class LocalBackupRepository @Inject constructor(
             val attendanceEntities = payload.attendances.map { it.toEntity() }
             if (attendanceEntities.isNotEmpty()) {
                 database.dailyAttendanceDao().upsertEntries(attendanceEntities)
+            }
+
+            val punchEntities = payload.punchRecords.map { it.toEntity() }
+            if (punchEntities.isNotEmpty()) {
+                database.punchRecordDao().upsertPunches(punchEntities)
             }
 
             payload.identity?.let { dto ->
@@ -211,10 +264,12 @@ class LocalBackupRepository @Inject constructor(
         preferences.saveDefaultSettings(payload.defaultSettings.toDomain())
         preferences.saveWageTable(payload.wageTable.toDomain())
         preferences.setSelectedGrade(payload.selectedGrade)
+        payload.punchRules?.let { preferences.savePunchRuleSettings(it.toDomain()) }
 
         BackupRestoreResult(
             monthsRestored = payload.snapshots.size,
-            attendanceRowsRestored = payload.attendances.size
+            attendanceRowsRestored = payload.attendances.size,
+            punchRowsRestored = payload.punchRecords.size
         )
     }
 
@@ -317,6 +372,7 @@ class LocalBackupRepository @Inject constructor(
         weeklyAdvance = weeklyAdvance,
         apanBazar = apanBazar,
         compensatoryLeaveUsed = compensatoryLeaveUsed,
+        companyName = companyName,
         updatedAtEpochMs = updatedAtEpochMs
     )
 
@@ -345,6 +401,7 @@ class LocalBackupRepository @Inject constructor(
         weeklyAdvance = weeklyAdvance,
         apanBazar = apanBazar,
         compensatoryLeaveUsed = compensatoryLeaveUsed,
+        companyName = companyName,
         updatedAtEpochMs = if (updatedAtEpochMs > 0L) updatedAtEpochMs else System.currentTimeMillis()
     )
 
@@ -382,6 +439,77 @@ class LocalBackupRepository @Inject constructor(
         bloodGroup = bloodGroup,
         address = address,
         customFieldsJson = customFieldsJson
+    )
+
+    private fun PunchRecordEntity.toDto() = BackupPunchDto(
+        id = id,
+        yearMonth = yearMonth,
+        dayOfMonth = dayOfMonth,
+        punchInEpochMs = punchInEpochMs,
+        punchOutEpochMs = punchOutEpochMs,
+        shiftTypeName = shiftTypeName,
+        statusName = statusName,
+        otHours = otHours,
+        shortMinutes = shortMinutes,
+        qualifiesForTiffin = qualifiesForTiffin,
+        qualifiesForNightBill = qualifiesForNightBill,
+        isManualCorrection = isManualCorrection,
+        correctionNote = correctionNote,
+        createdAtEpochMs = createdAtEpochMs
+    )
+
+    private fun BackupPunchDto.toEntity() = PunchRecordEntity(
+        id = id,
+        yearMonth = yearMonth,
+        dayOfMonth = dayOfMonth,
+        punchInEpochMs = punchInEpochMs,
+        punchOutEpochMs = punchOutEpochMs,
+        shiftTypeName = shiftTypeName,
+        statusName = statusName,
+        otHours = otHours,
+        shortMinutes = shortMinutes,
+        qualifiesForTiffin = qualifiesForTiffin,
+        qualifiesForNightBill = qualifiesForNightBill,
+        isManualCorrection = isManualCorrection,
+        correctionNote = correctionNote,
+        createdAtEpochMs = if (createdAtEpochMs > 0L) createdAtEpochMs else punchInEpochMs
+    )
+
+    private fun PunchRuleSettings.toDto() = BackupPunchRuleDto(
+        shiftWorkHours = shiftWorkHours,
+        breakMinutes = breakMinutes,
+        otRounding = otRounding.name,
+        dayTiffinMinOtHours = dayTiffinMinOtHours.toPlainString(),
+        dayTiffinCutoffHour = dayTiffinCutoffTime.hour,
+        dayTiffinCutoffMinute = dayTiffinCutoffTime.minute,
+        dayNightBillCutoffHour = dayNightBillCutoffTime.hour,
+        dayNightBillCutoffMinute = dayNightBillCutoffTime.minute,
+        nightTiffinMinOtHours = nightTiffinMinOtHours.toPlainString(),
+        nightShiftStartHour = nightShiftStartHour,
+        nightShiftEndHourExclusive = nightShiftEndHourExclusive,
+        offDayDefaultStatus = offDayDefaultStatus.name,
+        doublePunchCooldownSeconds = doublePunchCooldownSeconds
+    )
+
+    private fun BackupPunchRuleDto.toDomain() = PunchRuleSettings(
+        shiftWorkHours = shiftWorkHours.coerceIn(1, 24),
+        breakMinutes = breakMinutes.coerceIn(0, 240),
+        otRounding = runCatching { OtRoundingMode.valueOf(otRounding) }.getOrDefault(OtRoundingMode.NONE),
+        dayTiffinMinOtHours = dayTiffinMinOtHours.toBd(BigDecimal("3")),
+        dayTiffinCutoffTime = LocalTime.of(
+            dayTiffinCutoffHour.coerceIn(0, 23),
+            dayTiffinCutoffMinute.coerceIn(0, 59)
+        ),
+        dayNightBillCutoffTime = LocalTime.of(
+            dayNightBillCutoffHour.coerceIn(0, 23),
+            dayNightBillCutoffMinute.coerceIn(0, 59)
+        ),
+        nightTiffinMinOtHours = nightTiffinMinOtHours.toBd(BigDecimal("2")),
+        nightShiftStartHour = nightShiftStartHour.coerceIn(0, 23),
+        nightShiftEndHourExclusive = nightShiftEndHourExclusive.coerceIn(0, 23),
+        offDayDefaultStatus = runCatching { AttendanceStatus.valueOf(offDayDefaultStatus) }
+            .getOrDefault(AttendanceStatus.COMPENSATORY_DUTY),
+        doublePunchCooldownSeconds = doublePunchCooldownSeconds.coerceIn(0, 300)
     )
 
     private fun String.toBd(fallback: BigDecimal): BigDecimal =

@@ -49,10 +49,10 @@ fun PaySlipScreen(
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    // Automatically regenerate preview when month, summary, or identity profile changes
-    LaunchedEffect(state.summary, state.profile) {
+    // Automatically regenerate preview when month, summary, profile, or resolved company name changes
+    LaunchedEffect(state.summary, state.profile, state.resolvedCompanyName) {
         val summary = state.summary ?: return@LaunchedEffect
-        viewModel.generatePreview(summary, state.profile)
+        viewModel.generatePreview(summary, state.profile, state.resolvedCompanyName)
     }
 
     val savePdfLauncher = rememberLauncherForActivityResult(
@@ -84,6 +84,36 @@ fun PaySlipScreen(
             onPrevious = viewModel::previousMonth,
             onNext = viewModel::nextMonth
         )
+
+        if (state.resolvedCompanyName.isBlank()) {
+            Surface(
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "কোম্পানির নাম যোগ করুন (আইডেন্টিটি ও আইডি কার্ড স্ক্রিনে উপরে)। এটি পে স্লিপের শিরোনামে দেখাবে।",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.padding(10.dp)
+                )
+            }
+        }
+
+        if (state.summary?.hasAttendanceEntries == false) {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "এই মাসে এখনো কোনো হাজিরা নেই — সব হিসাব ০ দেখানো হচ্ছে।",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(12.dp)
+                )
+            }
+        }
 
         Surface(
             color = MaterialTheme.colorScheme.tertiaryContainer,

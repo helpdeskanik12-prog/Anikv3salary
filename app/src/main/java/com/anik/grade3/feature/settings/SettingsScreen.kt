@@ -368,8 +368,9 @@ fun SettingsScreen(
                 Text("সংরক্ষণ করুন")
             }
         }
-        PunchRulesEditorCard(
-            rules = punchRules,
+        // Editable Punch & OT rules (persisted in DataStore)
+        PunchRuleSettingsCard(
+            currentRules = punchRules,
             onSave = viewModel::savePunchRules,
             onReset = viewModel::resetPunchRules
         )

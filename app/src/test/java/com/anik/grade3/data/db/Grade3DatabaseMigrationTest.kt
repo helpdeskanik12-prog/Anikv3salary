@@ -219,4 +219,45 @@ class Grade3DatabaseMigrationTest {
             }
         }
     }
+
+    @Test
+    fun migrate4To5_addsLogoPathAndBackfillsCompanyNameFromFactory() {
+        DriverManager.getConnection("jdbc:sqlite::memory:").use { conn ->
+            createV1SchemaAndSeed(conn)
+            val db = jdbcSupportDb(conn)
+            Grade3Database.MIGRATION_1_2.migrate(db)
+            Grade3Database.MIGRATION_2_3.migrate(db)
+            Grade3Database.MIGRATION_3_4.migrate(db)
+
+            conn.createStatement().use { st ->
+                st.execute(
+                    """
+                    INSERT INTO `identity_profile` (
+                        `id`,`name`,`employeeId`,`designation`,`department`,`section`,`line`,
+                        `grade`,`factory`,`joiningDate`,`phone`,`bloodGroup`,`address`,
+                        `photoPath`,`idFrontPath`,`idBackPath`,`customFieldsJson`
+                    ) VALUES (
+                        1,'Anik','E-101','Operator','Sewing','A','1',
+                        'গ্রেড ৩','Apex Apparels Ltd','2024-01-01','01700000000','O+','Dhaka',
+                        '','','','[]'
+                    )
+                    """.trimIndent()
+                )
+            }
+
+            Grade3Database.MIGRATION_4_5.migrate(db)
+
+            conn.createStatement().use { st ->
+                val profile = st.executeQuery("SELECT factory, logoPath FROM identity_profile WHERE id=1")
+                assertTrue(profile.next())
+                assertEquals("Apex Apparels Ltd", profile.getString("factory"))
+                assertEquals("", profile.getString("logoPath"))
+
+                val snap = st.executeQuery("SELECT companyName, basic FROM month_snapshots WHERE yearMonth='2026-11'")
+                assertTrue(snap.next())
+                assertEquals("Apex Apparels Ltd", snap.getString("companyName"))
+                assertEquals("11040", snap.getString("basic"))
+            }
+        }
+    }
 }

@@ -11,6 +11,9 @@ import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
 import androidx.core.content.res.ResourcesCompat
 import com.anik.grade3.R
 import com.anik.grade3.core.date.BengaliDateUtils
@@ -31,9 +34,13 @@ data class PaySlipEmployeeHeader(
     val designation: String = "",
     val department: String = "",
     val section: String = "",
+    val line: String = "",
+    val bloodGroup: String = "",
+    val phone: String = "",
     val grade: String = "গ্রেড ৩",
     val joiningDate: String = "",
-    val photoBitmap: Bitmap? = null
+    val photoBitmap: Bitmap? = null,
+    val logoBitmap: Bitmap? = null
 )
 
 object PaySlipPdfGenerator {
@@ -452,6 +459,19 @@ object PaySlipPdfGenerator {
         canvas.drawText(totalLabel, x + 6f, y + 14.5f, tp)
         canvas.drawText(totalValue, x + width - 6f - tp.measureText(totalValue), y + 14.5f, tp)
         return y + 22f
+    }
+
+    private fun drawBitmapFitCenter(canvas: Canvas, bitmap: Bitmap, target: RectF) {
+        val bw = bitmap.width.toFloat().coerceAtLeast(1f)
+        val bh = bitmap.height.toFloat().coerceAtLeast(1f)
+        val scale = minOf(target.width() / bw, target.height() / bh)
+        val drawW = bw * scale
+        val drawH = bh * scale
+        val left = target.left + (target.width() - drawW) / 2f
+        val top = target.top + (target.height() - drawH) / 2f
+        val dst = RectF(left, top, left + drawW, top + drawH)
+        val src = Rect(0, 0, bitmap.width, bitmap.height)
+        canvas.drawBitmap(bitmap, src, dst, null)
     }
 
     private fun bn(value: Int): String = BengaliDateUtils.toBengaliDigits(value.toString())

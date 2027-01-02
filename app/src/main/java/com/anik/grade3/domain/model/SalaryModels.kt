@@ -148,5 +148,6 @@ data class MonthlySummary(
     val apanBazar: BigDecimal,
     val netPay: BigDecimal,
     val payableWageDays: Int,
-    val perWageDay: BigDecimal
+    val perWageDay: BigDecimal,
+    val hasAttendanceEntries: Boolean = true
 )

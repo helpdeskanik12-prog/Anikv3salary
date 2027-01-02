@@ -64,7 +64,7 @@ fun Grade3AppRoot() {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
     val currentRoute = AppRoute.entries.firstOrNull { route ->
-        currentDestination?.hierarchy?.any { it.route == route.route } == true
+        currentDestination?.hierarchy?.any { it.route?.substringBefore("?") == route.route } == true
     } ?: AppRoute.Dashboard
 
     val bottomItems = AppRoute.entries.filter { it.showInBottomBar }
@@ -154,6 +154,11 @@ fun Grade3AppRoot() {
                         navController.navigate(AppRoute.Summary.route) {
                             launchSingleTop = true
                         }
+                    },
+                    onOpenPunchLog = {
+                        navController.navigate("${AppRoute.History.route}?tab=1") {
+                            launchSingleTop = true
+                        }
                     }
                 )
             }
@@ -161,7 +166,8 @@ fun Grade3AppRoot() {
             composable(AppRoute.Summary.route) { SummaryScreen() }
             composable(AppRoute.PaySlip.route) { PaySlipScreen() }
             composable(AppRoute.Identity.route) { IdentityScreen() }
-            composable(AppRoute.History.route) { HistoryScreen() }
+            composable(AppRoute.History.route) { HistoryScreen(initialTab = 0) }
+            composable("${AppRoute.History.route}?tab=1") { HistoryScreen(initialTab = 1) }
             composable(AppRoute.Settings.route) { SettingsScreen() }
         }
     }

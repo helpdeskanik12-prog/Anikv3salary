@@ -70,7 +70,7 @@ class PunchViewModel @Inject constructor(
                 }
                 is PunchActionResult.PunchedOut -> {
                     _lastDayMoney.value = result.money
-                    _message.value = "আউট পাঞ্চ সফল! আজকের মোট: ${BengaliMoneyUtils.formatTaka(result.money.dayTotal)} (হাজিরা ও পে স্লিপ আপডেট হয়েছে)।" to false
+                    _message.value = "আউট পাঞ্চ সফল! আজকের মোট: ${BengaliMoneyUtils.formatTaka(result.money.dayTotal)} (হাজিরা ও পে স্লিপ সিঙ্ক হয়েছে)।" to false
                     _pulseTick.value++
                 }
                 is PunchActionResult.BlockedDoublePunch -> {
@@ -89,11 +89,11 @@ class PunchViewModel @Inject constructor(
     ) {
         viewModelScope.launch {
             punchRepository.correctPunch(
-                punchId = punchId,
+                recordId = punchId,
                 newInEpochMs = newInEpochMs,
                 newOutEpochMs = newOutEpochMs,
                 statusOverride = status,
-                note = note
+                correctionNote = note
             ).onSuccess {
                 _message.value = "পাঞ্চ রেকর্ড সংশোধন হয়েছে (সংশোধিত) ও হিসাব আপডেট হয়েছে।" to false
                 _pulseTick.value++

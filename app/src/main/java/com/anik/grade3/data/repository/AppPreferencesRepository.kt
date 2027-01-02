@@ -53,16 +53,18 @@ private data class SerializedWageTable(
 )
 
 @Serializable
-private data class SerializedPunchRules(
+private data class SerializedPunchRuleSettings(
     val shiftWorkHours: Int = 8,
     val breakMinutes: Int = 60,
-    val otRounding: String = OtRoundingMode.NONE.name,
+    val otRounding: String = OtRoundingMode.MIN_30.name,
     val dayTiffinMinOtHours: String = "3",
     val dayTiffinCutoffHour: Int = 23,
     val dayTiffinCutoffMinute: Int = 0,
     val dayNightBillCutoffHour: Int = 1,
     val dayNightBillCutoffMinute: Int = 0,
     val nightTiffinMinOtHours: String = "2",
+    val nightShiftStartHour: Int = 16,
+    val nightShiftEndHourExclusive: Int = 4,
     val offDayDefaultStatus: String = AttendanceStatus.COMPENSATORY_DUTY.name,
     val doublePunchCooldownSeconds: Int = 60
 )
@@ -235,15 +237,15 @@ class AppPreferencesRepository @Inject constructor(
         }
     }
 
-    val punchRulesFlow: Flow<PunchRuleSettings> = dataStore.data.map { prefs ->
+    val punchRuleSettingsFlow: Flow<PunchRuleSettings> = dataStore.data.map { prefs ->
         val raw = prefs[Keys.PUNCH_RULES_JSON]
         if (raw.isNullOrBlank()) {
             PunchRuleSettings()
         } else {
             runCatching {
-                val dto = Json.decodeFromString<SerializedPunchRules>(raw)
+                val dto = Json.decodeFromString<SerializedPunchRuleSettings>(raw)
                 PunchRuleSettings(
-                    shiftWorkHours = dto.shiftWorkHours.coerceIn(1, 16),
+                    shiftWorkHours = dto.shiftWorkHours.coerceIn(1, 24),
                     breakMinutes = dto.breakMinutes.coerceIn(0, 240),
                     otRounding = runCatching { OtRoundingMode.valueOf(dto.otRounding) }
                         .getOrDefault(OtRoundingMode.NONE),
@@ -257,6 +259,8 @@ class AppPreferencesRepository @Inject constructor(
                         dto.dayNightBillCutoffMinute.coerceIn(0, 59)
                     ),
                     nightTiffinMinOtHours = dto.nightTiffinMinOtHours.toBdOr(BigDecimal("2")),
+                    nightShiftStartHour = dto.nightShiftStartHour.coerceIn(0, 23),
+                    nightShiftEndHourExclusive = dto.nightShiftEndHourExclusive.coerceIn(0, 23),
                     offDayDefaultStatus = runCatching { AttendanceStatus.valueOf(dto.offDayDefaultStatus) }
                         .getOrDefault(AttendanceStatus.COMPENSATORY_DUTY),
                     doublePunchCooldownSeconds = dto.doublePunchCooldownSeconds.coerceIn(0, 300)
@@ -265,11 +269,11 @@ class AppPreferencesRepository @Inject constructor(
         }
     }
 
-    suspend fun getPunchRules(): PunchRuleSettings = punchRulesFlow.first()
+    suspend fun getPunchRuleSettings(): PunchRuleSettings = punchRuleSettingsFlow.first()
 
-    suspend fun savePunchRules(rules: PunchRuleSettings) {
-        val dto = SerializedPunchRules(
-            shiftWorkHours = rules.shiftWorkHours.coerceIn(1, 16),
+    suspend fun savePunchRuleSettings(rules: PunchRuleSettings) {
+        val dto = SerializedPunchRuleSettings(
+            shiftWorkHours = rules.shiftWorkHours.coerceIn(1, 24),
             breakMinutes = rules.breakMinutes.coerceIn(0, 240),
             otRounding = rules.otRounding.name,
             dayTiffinMinOtHours = rules.dayTiffinMinOtHours.toPlainString(),
@@ -278,14 +282,16 @@ class AppPreferencesRepository @Inject constructor(
             dayNightBillCutoffHour = rules.dayNightBillCutoffTime.hour,
             dayNightBillCutoffMinute = rules.dayNightBillCutoffTime.minute,
             nightTiffinMinOtHours = rules.nightTiffinMinOtHours.toPlainString(),
+            nightShiftStartHour = rules.nightShiftStartHour.coerceIn(0, 23),
+            nightShiftEndHourExclusive = rules.nightShiftEndHourExclusive.coerceIn(0, 23),
             offDayDefaultStatus = rules.offDayDefaultStatus.name,
             doublePunchCooldownSeconds = rules.doublePunchCooldownSeconds.coerceIn(0, 300)
         )
         dataStore.edit { it[Keys.PUNCH_RULES_JSON] = Json.encodeToString(dto) }
     }
 
-    suspend fun resetPunchRules() {
-        savePunchRules(PunchRuleSettings())
+    suspend fun resetPunchRuleSettings() {
+        savePunchRuleSettings(PunchRuleSettings())
     }
 
     suspend fun resetDefaultSettings() {

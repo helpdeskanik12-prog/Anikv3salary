@@ -54,6 +54,7 @@ import java.time.YearMonth
 fun DashboardScreen(
     onOpenAttendance: () -> Unit,
     onOpenSummary: () -> Unit = {},
+    onOpenPunchLog: () -> Unit = {},
     viewModel: DashboardViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -117,7 +118,7 @@ fun DashboardScreen(
         }
 
         // Fingerprint Punch card (personal record)
-        PunchCard()
+        PunchCard(onOpenPunchLog = onOpenPunchLog)
 
         Card(
             modifier = Modifier.fillMaxWidth(),

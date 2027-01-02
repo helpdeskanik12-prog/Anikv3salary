@@ -8,8 +8,8 @@ import com.anik.grade3.data.repository.IdentityRepository
 import com.anik.grade3.domain.calculator.SalaryCalculator
 import com.anik.grade3.domain.model.DerivedRates
 import com.anik.grade3.domain.model.GradeWageRow
-import com.anik.grade3.domain.model.SalarySettings
 import com.anik.grade3.domain.model.PunchRuleSettings
+import com.anik.grade3.domain.model.SalarySettings
 import com.anik.grade3.domain.model.WageTableStatus
 import com.anik.grade3.domain.model.WageTableVersion
 import com.anik.grade3.data.repository.LocalBackupRepository
@@ -124,7 +124,7 @@ class SettingsViewModel @Inject constructor(
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = WageTableVersion.draft2026()
+            initialValue = WageTableVersion.finalGazette2026()
         )
 
     val selectedGrade: StateFlow<Int> = preferences.selectedGradeFlow
@@ -134,7 +134,7 @@ class SettingsViewModel @Inject constructor(
             initialValue = 3
         )
 
-    val punchRules: StateFlow<PunchRuleSettings> = preferences.punchRulesFlow
+    val punchRules: StateFlow<PunchRuleSettings> = preferences.punchRuleSettingsFlow
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
@@ -143,14 +143,14 @@ class SettingsViewModel @Inject constructor(
 
     fun savePunchRules(rules: PunchRuleSettings) {
         viewModelScope.launch {
-            preferences.savePunchRules(rules)
+            preferences.savePunchRuleSettings(rules)
             _form.update { it.copy(message = "পাঞ্চ ও OT নিয়ম সংরক্ষিত হয়েছে।", isError = false) }
         }
     }
 
     fun resetPunchRules() {
         viewModelScope.launch {
-            preferences.resetPunchRules()
+            preferences.resetPunchRuleSettings()
             _form.update { it.copy(message = "পাঞ্চ ও OT নিয়ম ডিফল্টে রিসেট হয়েছে।", isError = false) }
         }
     }
@@ -243,7 +243,7 @@ class SettingsViewModel @Inject constructor(
                 .onSuccess { result ->
                     val refreshed = preferences.getDefaultSettings()
                     _form.value = SettingsFormState.from(refreshed).copy(
-                        message = "ব্যাকআপ সফলভাবে ফিরিয়ে আনা হয়েছে (${result.monthsRestored} মাস, ${result.attendanceRowsRestored} দিনের হাজিরা)।",
+                        message = "ব্যাকআপ সফলভাবে ফিরিয়ে আনা হয়েছে (${result.monthsRestored} মাস, ${result.attendanceRowsRestored} দিনের হাজিরা, ${result.punchRowsRestored} পাঞ্চ)।",
                         isError = false
                     )
                 }

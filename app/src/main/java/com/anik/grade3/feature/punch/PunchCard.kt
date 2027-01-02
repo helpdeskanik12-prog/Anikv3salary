@@ -51,6 +51,7 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun PunchCard(
     modifier: Modifier = Modifier,
+    onOpenPunchLog: () -> Unit = {},
     viewModel: PunchViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -262,6 +263,22 @@ fun PunchCard(
                             }
                         }
                     }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "আউট পাঞ্চে হাজিরা ও OT অটো সিঙ্ক হয়।",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f)
+                )
+                androidx.compose.material3.TextButton(onClick = onOpenPunchLog) {
+                    Text("লগ ও সংশোধন")
                 }
             }
 
