@@ -380,7 +380,7 @@ fun PunchCard(
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    AnimatedVisibility(
+                    androidx.compose.animation.AnimatedVisibility(
                         visible = showSuccessTick,
                         enter = fadeIn(tween(180)) + scaleIn(spring(dampingRatio = 0.55f)),
                         exit = fadeOut(tween(180))
@@ -392,7 +392,7 @@ fun PunchCard(
                             modifier = Modifier.size(66.dp)
                         )
                     }
-                    AnimatedVisibility(
+                    androidx.compose.animation.AnimatedVisibility(
                         visible = !showSuccessTick,
                         enter = fadeIn(tween(180)),
                         exit = fadeOut(tween(120))
