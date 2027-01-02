@@ -1,5 +1,20 @@
 package com.anik.grade3.feature.dashboard
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.anik.grade3.core.ui.components.AnexronGlassCard
+import com.anik.grade3.core.ui.components.AnexronIconBadge
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Paid
+import androidx.compose.material.icons.outlined.EventBusy
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.Restaurant
+import com.anik.grade3.core.ui.theme.AnexronPrimary
+import com.anik.grade3.core.ui.theme.AnexronSuccess
+import com.anik.grade3.core.ui.theme.AnexronWarning
+import com.anik.grade3.core.ui.theme.AnexronCoral
+import com.anik.grade3.core.ui.theme.AnexronSecondary
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,8 +32,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Email
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import com.anik.grade3.core.ui.components.Button
+import com.anik.grade3.core.ui.components.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -163,11 +178,15 @@ fun DashboardScreen(
         ) {
             StatCard(
                 title = stringResource(R.string.card_days_worked_label),
+                icon = Icons.Outlined.CalendarMonth,
+                tint = AnexronPrimary,
                 value = "${BengaliDateUtils.toBengaliDigits((summary?.workedDays ?: 0).toString())} দিন",
                 modifier = Modifier.weight(1f)
             )
             StatCard(
                 title = stringResource(R.string.card_ot_hours_label),
+                icon = Icons.Outlined.Schedule,
+                tint = AnexronSuccess,
                 value = "${BengaliMoneyUtils.formatHours(summary?.totalOtHours ?: BigDecimal.ZERO)} ঘণ্টা",
                 modifier = Modifier.weight(1f)
             )
@@ -179,11 +198,15 @@ fun DashboardScreen(
         ) {
             StatCard(
                 title = bonusLabel,
+                icon = Icons.Outlined.Paid,
+                tint = AnexronWarning,
                 value = BengaliMoneyUtils.formatTaka(summary?.attendanceBonus ?: BigDecimal.ZERO),
                 modifier = Modifier.weight(1f)
             )
             StatCard(
                 title = "অনুপস্থিত",
+                icon = Icons.Outlined.EventBusy,
+                tint = AnexronCoral,
                 value = "${BengaliDateUtils.toBengaliDigits((summary?.absentDays ?: 0).toString())} দিন",
                 modifier = Modifier.weight(1f)
             )
@@ -195,11 +218,15 @@ fun DashboardScreen(
         ) {
             StatCard(
                 title = "নাইট ডিউটি",
+                icon = Icons.Outlined.DarkMode,
+                tint = AnexronSecondary,
                 value = "${BengaliDateUtils.toBengaliDigits((summary?.nightDutyCount ?: 0).toString())} রাত",
                 modifier = Modifier.weight(1f)
             )
             StatCard(
                 title = "টিফিন",
+                icon = Icons.Outlined.Restaurant,
+                tint = AnexronPrimary,
                 value = "${BengaliDateUtils.toBengaliDigits((summary?.tiffinCount ?: 0).toString())} দিন",
                 modifier = Modifier.weight(1f)
             )
@@ -321,27 +348,17 @@ private fun DeveloperCreditCard() {
 private fun StatCard(
     title: String,
     value: String,
+    icon: ImageVector,
+    tint: Color,
     modifier: Modifier = Modifier
 ) {
-    Card(
-        modifier = modifier,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-    ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = value,
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.onSurface
-            )
+    AnexronGlassCard(modifier = modifier, contentPadding = 10.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AnexronIconBadge(icon = icon, tint = tint)
+            Column {
+                Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(value, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+            }
         }
     }
 }

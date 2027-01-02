@@ -1,5 +1,15 @@
 package com.anik.grade3
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
+import com.anik.grade3.core.ui.components.AnexronBackdrop
+import com.anik.grade3.feature.more.MoreScreen
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -52,7 +62,8 @@ enum class AppRoute(
     Attendance("attendance", R.string.nav_attendance, R.string.attendance_title, Icons.Outlined.CalendarMonth, true),
     Summary("summary", R.string.nav_summary, R.string.summary_title, Icons.Outlined.Summarize, true),
     PaySlip("payslip", R.string.nav_payslip, R.string.payslip_title, Icons.Outlined.Description, true),
-    Identity("identity", R.string.nav_identity, R.string.identity_title, Icons.Outlined.Badge, true),
+    Identity("identity", R.string.nav_identity, R.string.identity_title, Icons.Outlined.Badge, false),
+    More("more", R.string.nav_more, R.string.nav_more, Icons.Outlined.GridView, true),
     History("history", R.string.nav_history, R.string.history_title, Icons.Outlined.History, false),
     Settings("settings", R.string.nav_settings, R.string.settings_title, Icons.Outlined.Settings, false)
 }
@@ -69,18 +80,23 @@ fun Grade3AppRoot() {
 
     val bottomItems = AppRoute.entries.filter { it.showInBottomBar }
 
+    AnexronBackdrop {
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
                 title = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Image(painterResource(R.mipmap.ic_launcher_foreground), null, Modifier.size(44.dp))
                     Text(
-                        text = stringResource(currentRoute.titleRes),
+                        text = if (currentRoute == AppRoute.Dashboard) "ANEXRON" else stringResource(currentRoute.titleRes),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
+                    containerColor = Color.Transparent,
                     titleContentColor = MaterialTheme.colorScheme.onSurface
                 ),
                 actions = {
@@ -108,7 +124,7 @@ fun Grade3AppRoot() {
             )
         },
         bottomBar = {
-            NavigationBar {
+            NavigationBar(containerColor = Color(0xF20B1527)) {
                 bottomItems.forEach { item ->
                     val selected = currentDestination?.hierarchy?.any { it.route == item.route } == true
                     NavigationBarItem(
@@ -169,6 +185,18 @@ fun Grade3AppRoot() {
             composable(AppRoute.History.route) { HistoryScreen(initialTab = 0) }
             composable("${AppRoute.History.route}?tab=1") { HistoryScreen(initialTab = 1) }
             composable(AppRoute.Settings.route) { SettingsScreen() }
+            composable(AppRoute.More.route) {
+                val go: (AppRoute) -> Unit = { navController.navigate(it.route) { launchSingleTop = true } }
+                MoreScreen(
+                    onOpenIdentity = { go(AppRoute.Identity) },
+                    onOpenPaySlip = { go(AppRoute.PaySlip) },
+                    onOpenAttendance = { go(AppRoute.Attendance) },
+                    onOpenSummary = { go(AppRoute.Summary) },
+                    onOpenHistory = { go(AppRoute.History) },
+                    onOpenSettings = { go(AppRoute.Settings) }
+                )
+            }
         }
+    }
     }
 }
