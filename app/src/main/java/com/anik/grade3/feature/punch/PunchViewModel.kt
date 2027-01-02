@@ -98,7 +98,7 @@ class PunchViewModel @Inject constructor(
                 _message.value = "পাঞ্চ রেকর্ড সংশোধন হয়েছে (সংশোধিত) ও হিসাব আপডেট হয়েছে।" to false
                 _pulseTick.value++
             }.onFailure { err ->
-                _message.value = err.message ?: "সংশোধন ব্যর্থ হয়েছে।" to true
+                _message.value = (err.message ?: "সংশোধন ব্যর্থ হয়েছে।") to true
             }
         }
     }
