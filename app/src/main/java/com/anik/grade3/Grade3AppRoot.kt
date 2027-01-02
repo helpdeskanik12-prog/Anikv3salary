@@ -175,6 +175,11 @@ fun Grade3AppRoot() {
                         navController.navigate("${AppRoute.History.route}?tab=1") {
                             launchSingleTop = true
                         }
+                    },
+                    onOpenIdentity = {
+                        navController.navigate(AppRoute.Identity.route) {
+                            launchSingleTop = true
+                        }
                     }
                 )
             }

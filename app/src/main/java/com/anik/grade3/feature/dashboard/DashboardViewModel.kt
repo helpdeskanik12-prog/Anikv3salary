@@ -2,6 +2,7 @@ package com.anik.grade3.feature.dashboard
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.anik.grade3.data.entity.IdentityProfileEntity
 import com.anik.grade3.data.repository.AppPreferencesRepository
 import com.anik.grade3.data.repository.IdentityRepository
 import com.anik.grade3.data.repository.SalaryRepository
@@ -30,7 +31,8 @@ data class DashboardUiState(
     val selectedGrade: Int = 3,
     val onboardingCompleted: Boolean = true,
     val wageTable: WageTableVersion = WageTableVersion.draft2026(),
-    val defaultSettings: SalarySettings = SalarySettings()
+    val defaultSettings: SalarySettings = SalarySettings(),
+    val profile: IdentityProfileEntity = IdentityProfileEntity()
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -67,6 +69,8 @@ class DashboardViewModel @Inject constructor(
                     wageTable = table,
                     defaultSettings = defaults
                 )
+            }.combine(identityRepository.profileFlow) { base, profile ->
+                base.copy(profile = profile)
             }
         }
         .stateIn(
