@@ -6,7 +6,10 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.anik.grade3.domain.model.AttendanceStatus
 import com.anik.grade3.domain.model.GradeWageRow
+import com.anik.grade3.domain.model.OtRoundingMode
+import com.anik.grade3.domain.model.PunchRuleSettings
 import com.anik.grade3.domain.model.SalarySettings
 import com.anik.grade3.domain.model.WageTableStatus
 import com.anik.grade3.domain.model.WageTableVersion
@@ -17,6 +20,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.math.BigDecimal
+import java.time.LocalTime
 import java.time.YearMonth
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -48,6 +52,21 @@ private data class SerializedWageTable(
     val grades: List<SerializedGradeRow>
 )
 
+@Serializable
+private data class SerializedPunchRules(
+    val shiftWorkHours: Int = 8,
+    val breakMinutes: Int = 60,
+    val otRounding: String = OtRoundingMode.NONE.name,
+    val dayTiffinMinOtHours: String = "3",
+    val dayTiffinCutoffHour: Int = 23,
+    val dayTiffinCutoffMinute: Int = 0,
+    val dayNightBillCutoffHour: Int = 1,
+    val dayNightBillCutoffMinute: Int = 0,
+    val nightTiffinMinOtHours: String = "2",
+    val offDayDefaultStatus: String = AttendanceStatus.COMPENSATORY_DUTY.name,
+    val doublePunchCooldownSeconds: Int = 60
+)
+
 @Singleton
 class AppPreferencesRepository @Inject constructor(
     private val dataStore: DataStore<Preferences>
@@ -59,6 +78,7 @@ class AppPreferencesRepository @Inject constructor(
         val SELECTED_GRADE = intPreferencesKey("selected_grade")
         val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
         val WAGE_TABLE_JSON = stringPreferencesKey("active_wage_table_json")
+        val PUNCH_RULES_JSON = stringPreferencesKey("punch_rules_json")
 
         val DEFAULT_BASIC = stringPreferencesKey("default_basic")
         val DEFAULT_HOUSE_RENT_PCT = stringPreferencesKey("default_house_rent_pct")
@@ -213,6 +233,59 @@ class AppPreferencesRepository @Inject constructor(
             prefs[Keys.DEFAULT_PF_ENABLED] = settings.pfEnabled
             prefs[Keys.DEFAULT_TAX_PERCENT] = settings.taxPercent.toPlainString()
         }
+    }
+
+    val punchRulesFlow: Flow<PunchRuleSettings> = dataStore.data.map { prefs ->
+        val raw = prefs[Keys.PUNCH_RULES_JSON]
+        if (raw.isNullOrBlank()) {
+            PunchRuleSettings()
+        } else {
+            runCatching {
+                val dto = Json.decodeFromString<SerializedPunchRules>(raw)
+                PunchRuleSettings(
+                    shiftWorkHours = dto.shiftWorkHours.coerceIn(1, 16),
+                    breakMinutes = dto.breakMinutes.coerceIn(0, 240),
+                    otRounding = runCatching { OtRoundingMode.valueOf(dto.otRounding) }
+                        .getOrDefault(OtRoundingMode.NONE),
+                    dayTiffinMinOtHours = dto.dayTiffinMinOtHours.toBdOr(BigDecimal("3")),
+                    dayTiffinCutoffTime = LocalTime.of(
+                        dto.dayTiffinCutoffHour.coerceIn(0, 23),
+                        dto.dayTiffinCutoffMinute.coerceIn(0, 59)
+                    ),
+                    dayNightBillCutoffTime = LocalTime.of(
+                        dto.dayNightBillCutoffHour.coerceIn(0, 23),
+                        dto.dayNightBillCutoffMinute.coerceIn(0, 59)
+                    ),
+                    nightTiffinMinOtHours = dto.nightTiffinMinOtHours.toBdOr(BigDecimal("2")),
+                    offDayDefaultStatus = runCatching { AttendanceStatus.valueOf(dto.offDayDefaultStatus) }
+                        .getOrDefault(AttendanceStatus.COMPENSATORY_DUTY),
+                    doublePunchCooldownSeconds = dto.doublePunchCooldownSeconds.coerceIn(0, 300)
+                )
+            }.getOrDefault(PunchRuleSettings())
+        }
+    }
+
+    suspend fun getPunchRules(): PunchRuleSettings = punchRulesFlow.first()
+
+    suspend fun savePunchRules(rules: PunchRuleSettings) {
+        val dto = SerializedPunchRules(
+            shiftWorkHours = rules.shiftWorkHours.coerceIn(1, 16),
+            breakMinutes = rules.breakMinutes.coerceIn(0, 240),
+            otRounding = rules.otRounding.name,
+            dayTiffinMinOtHours = rules.dayTiffinMinOtHours.toPlainString(),
+            dayTiffinCutoffHour = rules.dayTiffinCutoffTime.hour,
+            dayTiffinCutoffMinute = rules.dayTiffinCutoffTime.minute,
+            dayNightBillCutoffHour = rules.dayNightBillCutoffTime.hour,
+            dayNightBillCutoffMinute = rules.dayNightBillCutoffTime.minute,
+            nightTiffinMinOtHours = rules.nightTiffinMinOtHours.toPlainString(),
+            offDayDefaultStatus = rules.offDayDefaultStatus.name,
+            doublePunchCooldownSeconds = rules.doublePunchCooldownSeconds.coerceIn(0, 300)
+        )
+        dataStore.edit { it[Keys.PUNCH_RULES_JSON] = Json.encodeToString(dto) }
+    }
+
+    suspend fun resetPunchRules() {
+        savePunchRules(PunchRuleSettings())
     }
 
     suspend fun resetDefaultSettings() {

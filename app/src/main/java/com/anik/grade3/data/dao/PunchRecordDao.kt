@@ -23,6 +23,12 @@ interface PunchRecordDao {
     @Query("SELECT * FROM punch_records WHERE yearMonth = :yearMonth ORDER BY dayOfMonth ASC, punchInEpochMs ASC")
     fun observeMonthPunches(yearMonth: String): Flow<List<PunchRecordEntity>>
 
+    @Query("SELECT * FROM punch_records WHERE id = :id LIMIT 1")
+    suspend fun getPunchById(id: Long): PunchRecordEntity?
+
+    @Query("SELECT * FROM punch_records WHERE punchOutEpochMs IS NULL AND punchInEpochMs < :beforeEpochMs ORDER BY punchInEpochMs DESC")
+    fun observeMissingOutPunches(beforeEpochMs: Long): Flow<List<PunchRecordEntity>>
+
     @Query("SELECT * FROM punch_records ORDER BY punchInEpochMs DESC LIMIT :limit")
     fun observeRecentPunches(limit: Int = 20): Flow<List<PunchRecordEntity>>
 

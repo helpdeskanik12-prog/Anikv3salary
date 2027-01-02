@@ -55,17 +55,20 @@ data class WageTableVersion(
 
     companion object {
         val MINIMUM_RAISE_FLOOR = BigDecimal("2000")
+        val ANNUAL_INCREMENT_PERCENT = BigDecimal("5")
 
         /**
-         * Draft Minimum Wage Board 2026 recommendations (not final gazette).
-         * Figures come from news reports of "খসড়া সুপারিশ ২০২৬" published 12 December 2026.
+         * Official FINAL Bangladesh Gazette (এস.আর.ও. নং ৪৫৬-আইন/২০২৬),
+         * published 29 December 2026, effective 1 December 2026.
+         * তফসিল 'ক' (শ্রমিক) — Monthly Minimum Wages for RMG Workers.
+         * Educated/Probationer (শিক্ষানবিশ শ্রমিক, 3 months): Basic 6850, HR 3425, Medical 1000, Transport 730, Food 1500 = 13505.
          */
-        fun draft2026(): WageTableVersion = WageTableVersion(
-            id = "draft_2026_12",
-            name = "খসড়া সুপারিশ ২০২৬",
+        fun finalGazette2026(): WageTableVersion = WageTableVersion(
+            id = "gazette_2026_12_final",
+            name = "চূড়ান্ত গেজেট ২০২৬ (তফসিল 'ক')",
             effectiveDate = "2026-12-01",
-            status = WageTableStatus.DRAFT,
-            sourceNote = "নিম্নতম মজুরি বোর্ডের খসড়া সুপারিশ ২০২৬ (প্রকাশ: ১২ ডিসেম্বর ২০২৬, প্রস্তাবিত কার্যকর: ১ ডিসেম্বর ২০২৬)। এটি চূড়ান্ত গেজেট নয়।",
+            status = WageTableStatus.FINAL,
+            sourceNote = "বাংলাদেশ গেজেট (অতিরিক্ত), প্রকাশ: ২৯ ডিসেম্বর ২০২৬, এস.আর.ও. নং ৪৫৬-আইন/২০২৬, কার্যকর: ১ ডিসেম্বর ২০২৬। বার্ষিক ইনক্রিমেন্ট মূল মজুরির ৫%। শিক্ষানবিশ শ্রমিক (৩ মাস): ১৩,৫০৫ টাকা (মূল ৬,৮৫০)।",
             grades = listOf(
                 GradeWageRow(
                     grade = 1,
@@ -107,7 +110,30 @@ data class WageTableVersion(
         )
 
         /**
-         * Estimates minimum new gross under the draft 2000 BDT raise guarantee:
+         * Official FINAL Bangladesh Gazette (এস.আর.ও. নং ৪৫৬-আইন/২০২৬),
+         * তফসিল 'খ' (কর্মচারী) — Monthly Minimum Wages for RMG Staff.
+         */
+        fun finalGazette2026Staff(): WageTableVersion = WageTableVersion(
+            id = "gazette_2026_12_staff_final",
+            name = "চূড়ান্ত গেজেট ২০২৬ (তফসিল 'খ' - কর্মচারী)",
+            effectiveDate = "2026-12-01",
+            status = WageTableStatus.FINAL,
+            sourceNote = "বাংলাদেশ গেজেট (অতিরিক্ত), প্রকাশ: ২৯ ডিসেম্বর ২০২৬, এস.আর.ও. নং ৪৫৬-আইন/২০২৬। শিক্ষানবিশ কর্মচারী (৬ মাস): ১৩,৬১০ টাকা (মূল ৬,৯২০)।",
+            grades = listOf(
+                GradeWageRow(1, "গ্রেড ১", BigDecimal("15380")),
+                GradeWageRow(2, "গ্রেড ২", BigDecimal("12520")),
+                GradeWageRow(3, "গ্রেড ৩", BigDecimal("11850")),
+                GradeWageRow(4, "গ্রেড ৪", BigDecimal("9480"))
+            )
+        )
+
+        /**
+         * Backwards-compatible alias pointing to the official FINAL 2026 gazette.
+         */
+        fun draft2026(): WageTableVersion = finalGazette2026()
+
+        /**
+         * Estimates minimum new gross under clause 4 (2000 BDT raise guarantee):
          * newGross = max(gradeGross, previousGross + 2000).
          * Does NOT invent a basic split; user must enter real basic from pay slip.
          */

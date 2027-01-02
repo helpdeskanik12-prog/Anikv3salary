@@ -9,6 +9,7 @@ import com.anik.grade3.domain.calculator.SalaryCalculator
 import com.anik.grade3.domain.model.DerivedRates
 import com.anik.grade3.domain.model.GradeWageRow
 import com.anik.grade3.domain.model.SalarySettings
+import com.anik.grade3.domain.model.PunchRuleSettings
 import com.anik.grade3.domain.model.WageTableStatus
 import com.anik.grade3.domain.model.WageTableVersion
 import com.anik.grade3.data.repository.LocalBackupRepository
@@ -132,6 +133,27 @@ class SettingsViewModel @Inject constructor(
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = 3
         )
+
+    val punchRules: StateFlow<PunchRuleSettings> = preferences.punchRulesFlow
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = PunchRuleSettings()
+        )
+
+    fun savePunchRules(rules: PunchRuleSettings) {
+        viewModelScope.launch {
+            preferences.savePunchRules(rules)
+            _form.update { it.copy(message = "পাঞ্চ ও OT নিয়ম সংরক্ষিত হয়েছে।", isError = false) }
+        }
+    }
+
+    fun resetPunchRules() {
+        viewModelScope.launch {
+            preferences.resetPunchRules()
+            _form.update { it.copy(message = "পাঞ্চ ও OT নিয়ম ডিফল্টে রিসেট হয়েছে।", isError = false) }
+        }
+    }
 
     private val _form = MutableStateFlow(SettingsFormState())
     val form: StateFlow<SettingsFormState> = _form.asStateFlow()

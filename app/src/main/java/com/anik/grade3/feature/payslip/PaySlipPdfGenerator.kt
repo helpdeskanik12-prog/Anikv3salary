@@ -172,9 +172,10 @@ object PaySlipPdfGenerator {
         )
         y += 32f
 
-        // Employee details block + optional photo box
-        val photoSize = 68f
-        val infoWidth = CONTENT_WIDTH - photoSize - 14f
+        // Employee details block + optional 35:45 passport-ratio photo box
+        val photoWidth = 56f
+        val photoHeight = 72f
+        val infoWidth = CONTENT_WIDTH - photoWidth - 14f
         val infoRect = RectF(MARGIN, y, MARGIN + infoWidth, y + 78f)
         fill.color = COLOR_ROW_ALT
         canvas.drawRect(infoRect, fill)
@@ -189,12 +190,25 @@ object PaySlipPdfGenerator {
         drawInfoField(canvas, "গ্রেড:", employee.grade.ifBlank { "গ্রেড ৩" }, col2X, y + 52f, regular, bold)
         drawInfoField(canvas, "যোগদানের তারিখ:", employee.joiningDate.ifBlank { "—" }, MARGIN + 8f, y + 69f, regular, bold)
 
-        val photoRect = RectF(PAGE_WIDTH - MARGIN - photoSize, y + 4f, PAGE_WIDTH - MARGIN, y + 4f + photoSize)
+        val photoRect = RectF(PAGE_WIDTH - MARGIN - photoWidth, y + 3f, PAGE_WIDTH - MARGIN, y + 3f + photoHeight)
         canvas.drawRect(photoRect, stroke)
-        if (employee.photoBitmap != null) {
-            val src = Rect(0, 0, employee.photoBitmap.width, employee.photoBitmap.height)
-            canvas.drawBitmap(employee.photoBitmap, src, photoRect, null)
-        } else {
+        val bmp = employee.photoBitmap
+        val drewPhoto = bmp != null && !bmp.isRecycled && bmp.width > 0 && bmp.height > 0 && runCatching {
+            val targetRatio = photoRect.width() / photoRect.height()
+            val bmpRatio = bmp.width.toFloat() / bmp.height.toFloat()
+            val srcRect = if (bmpRatio > targetRatio) {
+                val cropW = (bmp.height * targetRatio).toInt().coerceIn(1, bmp.width)
+                val left = (bmp.width - cropW) / 2
+                Rect(left, 0, left + cropW, bmp.height)
+            } else {
+                val cropH = (bmp.width / targetRatio).toInt().coerceIn(1, bmp.height)
+                val top = (bmp.height - cropH) / 2
+                Rect(0, top, bmp.width, top + cropH)
+            }
+            val imgPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            canvas.drawBitmap(bmp, srcRect, photoRect, imgPaint)
+        }.isSuccess
+        if (!drewPhoto) {
             textPaint.color = COLOR_MUTED
             textPaint.textSize = 8f
             val placeholder = "ছবি"

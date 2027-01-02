@@ -45,6 +45,9 @@ interface DailyAttendanceDao {
     @Query("SELECT * FROM daily_attendance WHERE yearMonth = :yearMonth ORDER BY dayOfMonth ASC")
     suspend fun getEntries(yearMonth: String): List<DailyAttendanceEntity>
 
+    @Query("SELECT * FROM daily_attendance WHERE yearMonth = :yearMonth AND dayOfMonth = :dayOfMonth LIMIT 1")
+    suspend fun getEntry(yearMonth: String, dayOfMonth: Int): DailyAttendanceEntity?
+
     @Upsert
     suspend fun upsertEntry(entry: DailyAttendanceEntity)
 

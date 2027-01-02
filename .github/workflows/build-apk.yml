@@ -2,7 +2,7 @@ name: Build and Release Signed APK
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, ui-redesign ]
   workflow_dispatch:
 
 permissions:
@@ -103,9 +103,11 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.VERSION_NAME }}
-          name: "গ্রেড ৩ বেতন v${{ env.VERSION_NAME }} (build ${{ env.VERSION_CODE }})"
+          name: "ANEXRON v${{ env.VERSION_NAME }} (build ${{ env.VERSION_CODE }})"
+          prerelease: ${{ github.ref_name != 'main' && github.ref_name != 'master' }}
           body: |
             স্বয়ংক্রিয়ভাবে তৈরি ও সাইন করা APK।
             - ভার্সন: `${{ env.VERSION_NAME }}` (code `${{ env.VERSION_CODE }}`)
+            - ব্রাঞ্চ: `${{ github.ref_name }}`
             - INTERNET পারমিশন নেই (CI-তে যাচাইকৃত)
           files: app/build/outputs/apk/release/app-release.apk

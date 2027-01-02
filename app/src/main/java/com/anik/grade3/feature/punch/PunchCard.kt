@@ -12,7 +12,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Fingerprint
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -21,10 +23,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
@@ -35,6 +40,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anik.grade3.core.date.BengaliDateUtils
 import com.anik.grade3.core.money.BengaliMoneyUtils
+import com.anik.grade3.data.entity.PunchRecordEntity
 import com.anik.grade3.domain.calculator.TimeOtEngine
 import com.anik.grade3.domain.model.ShiftType
 import java.math.BigDecimal
@@ -51,6 +57,7 @@ fun PunchCard(
     val context = LocalContext.current
     val scale = remember { Animatable(1f) }
     val timeFormatter = remember { DateTimeFormatter.ofPattern("hh:mm a") }
+    var editingRecord by remember { mutableStateOf<PunchRecordEntity?>(null) }
 
     LaunchedEffect(state.successPulseTick) {
         if (state.successPulseTick > 0) {
@@ -91,6 +98,44 @@ fun PunchCard(
                         else MaterialTheme.colorScheme.onSecondaryContainer,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
+                }
+            }
+
+            // Missing OUT reminder banner (never guesses OUT time)
+            state.missingOutPunches.firstOrNull()?.let { missing ->
+                Surface(
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    shape = MaterialTheme.shapes.small,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.WarningAmber,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onErrorContainer,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = "${BengaliDateUtils.toBengaliDigits(missing.yearMonth)}-${BengaliDateUtils.toBengaliDigits(missing.dayOfMonth.toString())} তারিখের আউট পাঞ্চ বাকি আছে।",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer
+                            )
+                        }
+                        TextButton(onClick = { editingRecord = missing }) {
+                            Text("সংশোধন")
+                        }
+                    }
                 }
             }
 
@@ -167,13 +212,28 @@ fun PunchCard(
                 ) {
                     Column(
                         modifier = Modifier.padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
-                        Text(
-                            text = "সর্বশেষ রেকর্ড: ${BengaliDateUtils.toBengaliDigits(last.yearMonth)}-${BengaliDateUtils.toBengaliDigits(last.dayOfMonth.toString())} • $shiftLabel",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "সর্বশেষ: ${BengaliDateUtils.toBengaliDigits(last.yearMonth)}-${BengaliDateUtils.toBengaliDigits(last.dayOfMonth.toString())} • $shiftLabel",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            TextButton(onClick = { editingRecord = last }) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Edit,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("সম্পাদনা")
+                            }
+                        }
                         Text(
                             text = "IN: $inText  |  OUT: $outText  |  OT: ${BengaliMoneyUtils.formatHours(otBd)} ঘণ্টা",
                             style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
@@ -193,6 +253,13 @@ fun PunchCard(
                                     color = MaterialTheme.colorScheme.primary
                                 )
                             }
+                            state.lastDayMoney?.let { m ->
+                                Text(
+                                    text = "OT টাকা: ${BengaliMoneyUtils.formatTaka(m.otPay)} • টিফিন: ${BengaliMoneyUtils.formatTaka(m.tiffinPay)} • নাইট: ${BengaliMoneyUtils.formatTaka(m.nightPay)} • মোট: ${BengaliMoneyUtils.formatTaka(m.dayTotal)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }
@@ -204,5 +271,16 @@ fun PunchCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+    }
+
+    editingRecord?.let { target ->
+        PunchCorrectionDialog(
+            record = target,
+            onDismiss = { editingRecord = null },
+            onSave = { newIn, newOut, status, note ->
+                viewModel.correctPunch(target.id, newIn, newOut, status, note)
+                editingRecord = null
+            }
+        )
     }
 }

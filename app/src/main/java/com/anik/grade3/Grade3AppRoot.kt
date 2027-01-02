@@ -1,5 +1,7 @@
 package com.anik.grade3
 
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Badge
@@ -136,7 +138,10 @@ fun Grade3AppRoot() {
         NavHost(
             navController = navController,
             startDestination = AppRoute.Dashboard.route,
-            modifier = Modifier.padding(innerPadding)
+            modifier = Modifier
+                .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
+                .imePadding()
         ) {
             composable(AppRoute.Dashboard.route) {
                 DashboardScreen(

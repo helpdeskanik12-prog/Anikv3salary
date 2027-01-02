@@ -2,14 +2,16 @@ package com.anik.grade3.feature.punch
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.anik.grade3.core.money.BengaliMoneyUtils
 import com.anik.grade3.data.entity.PunchRecordEntity
 import com.anik.grade3.data.repository.PunchActionResult
+import com.anik.grade3.data.repository.PunchDayMoneyBreakdown
 import com.anik.grade3.data.repository.PunchRepository
+import com.anik.grade3.domain.model.AttendanceStatus
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -18,6 +20,8 @@ import javax.inject.Inject
 data class PunchUiState(
     val openPunch: PunchRecordEntity? = null,
     val latestPunch: PunchRecordEntity? = null,
+    val missingOutPunches: List<PunchRecordEntity> = emptyList(),
+    val lastDayMoney: PunchDayMoneyBreakdown? = null,
     val message: String? = null,
     val isError: Boolean = false,
     val successPulseTick: Int = 0
@@ -32,19 +36,23 @@ class PunchViewModel @Inject constructor(
 
     private val _message = MutableStateFlow<Pair<String?, Boolean>>(null to false)
     private val _pulseTick = MutableStateFlow(0)
+    private val _lastDayMoney = MutableStateFlow<PunchDayMoneyBreakdown?>(null)
 
     val uiState: StateFlow<PunchUiState> = combine(
         punchRepository.observeOpenPunch(),
         punchRepository.observeLatestPunch(),
-        _message,
-        _pulseTick
-    ) { open, latest, msgPair, tick ->
+        punchRepository.observeMissingOutPunches(olderThanHours = 14L),
+        _lastDayMoney,
+        combine(_message, _pulseTick) { m, t -> m to t }
+    ) { open, latest, missing, money, msgTick ->
         PunchUiState(
             openPunch = open,
             latestPunch = latest,
-            message = msgPair.first,
-            isError = msgPair.second,
-            successPulseTick = tick
+            missingOutPunches = missing,
+            lastDayMoney = money,
+            message = msgTick.first.first,
+            isError = msgTick.first.second,
+            successPulseTick = msgTick.second
         )
     }.stateIn(
         scope = viewModelScope,
@@ -56,16 +64,41 @@ class PunchViewModel @Inject constructor(
         viewModelScope.launch {
             when (val result = punchRepository.recordAuthenticatedPunch()) {
                 is PunchActionResult.PunchedIn -> {
-                    _message.value = "ইন পাঞ্চ সফল হয়েছে।" to false
+                    _lastDayMoney.value = null
+                    _message.value = "ইন পাঞ্চ সফল হয়েছে ও হাজিরা আপডেট হয়েছে।" to false
                     _pulseTick.value++
                 }
                 is PunchActionResult.PunchedOut -> {
-                    _message.value = "আউট পাঞ্চ সফল হয়েছে। OT ও বিল হিসাব হয়েছে।" to false
+                    _lastDayMoney.value = result.money
+                    _message.value = "আউট পাঞ্চ সফল! আজকের মোট: ${BengaliMoneyUtils.formatTaka(result.money.dayTotal)} (হাজিরা ও পে স্লিপ আপডেট হয়েছে)।" to false
                     _pulseTick.value++
                 }
                 is PunchActionResult.BlockedDoublePunch -> {
                     _message.value = "দুর্ঘটনামূলক ডাবল পাঞ্চ ঠেকানো হয়েছে। ${result.remainingSeconds} সেকেন্ড পর আবার চেষ্টা করুন।" to true
                 }
+            }
+        }
+    }
+
+    fun correctPunch(
+        punchId: Long,
+        newInEpochMs: Long,
+        newOutEpochMs: Long?,
+        status: AttendanceStatus,
+        note: String
+    ) {
+        viewModelScope.launch {
+            punchRepository.correctPunch(
+                punchId = punchId,
+                newInEpochMs = newInEpochMs,
+                newOutEpochMs = newOutEpochMs,
+                statusOverride = status,
+                note = note
+            ).onSuccess {
+                _message.value = "পাঞ্চ রেকর্ড সংশোধন হয়েছে (সংশোধিত) ও হিসাব আপডেট হয়েছে।" to false
+                _pulseTick.value++
+            }.onFailure { err ->
+                _message.value = err.message ?: "সংশোধন ব্যর্থ হয়েছে।" to true
             }
         }
     }
